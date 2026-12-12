@@ -51,23 +51,35 @@ Every table is an original design with its own felt, rails, accent, and centre e
 | Fujairah Coast | Ocean-blue felt, coral accents |
 | Ras Al Khaimah Peaks | Slate felt, amber accents |
 
-## Full-screen landscape play 📱
+## Full-screen play — portrait or landscape 📱
 
-Tapping **PLAY** asks the browser for **full screen + landscape lock**, and the game
-screen is the table edge-to-edge: player cards, banner, aiming wheel, power bar, spin,
-and SHOOT are compact overlays on top of it. There is no page scrolling during play.
+Tapping **PLAY** asks the browser for **full screen** (no orientation is forced), and
+the game adapts to how you hold the phone. There is no page scrolling during play.
 
-- If you hold the phone upright, a **"Rotate your phone"** screen appears (your game is
-  preserved behind it) with a button to try full-screen landscape again.
-- Some browsers block full-screen or orientation lock (notably **iOS Safari**, which has
-  no element full-screen for web pages). The game still works — just rotate the phone
-  sideways yourself. Installing it as an app (below) gives the cleanest full-screen
-  landscape experience, since the installed app declares landscape orientation.
-- Leaving to the menu exits full-screen and unlocks orientation.
+- **Portrait (upright):** the table stands **vertical**, filling the screen height —
+  rack at the top, cue ball at the bottom. Both player cards and their **ball trays**
+  (solids 1–7 on one card, stripes 9–15 on the other; pocketed balls dimmed, an
+  8-ball badge when a player is on the 8) run down the **right side**. The **power bar**
+  is across the **top** (drag it; green → yellow → red, and the cue pulls back with
+  power), a horizontal **fine-aim ruler** sits along the **bottom** between the spin
+  ball and the 🎱 Cue + SHOOT buttons, and pocketed balls collect in a channel above it.
+- **Landscape (sideways):** the table fills the whole screen horizontally, with the
+  **aiming wheel** and vertical power bar on the right, spin bottom-left, SHOOT
+  bottom-right, and compact player cards on top.
+- Rotating mid-game just re-renders the same game in the other layout — physics,
+  scores, and turn are untouched.
+- **Wrong-ball warning:** while aiming, if your first contact would be a foul
+  (opponent's group first, the 8-ball too early, or the 8 first on an open table),
+  the guide line turns red, a ⛔ marker appears on that ball, and a "Wrong ball"
+  label shows. It warns only — shooting anyway still fouls. When groups are assigned,
+  a big **"You are Solids!" / "You are Stripes!"** announcement plays.
+- Some browsers block full-screen (notably **iOS Safari**). The game still works in
+  either orientation; installing it as an app (below) gives the cleanest full-screen
+  experience. Leaving to the menu exits full-screen.
 
 ## Cues 🎱
 
-Pick your cue on the home menu or in pause — **all unlocked**, choice saved on your
+Pick your cue on the home menu, with the 🎱 **Cue** button in game, or in pause — **all unlocked**, choice saved on your
 phone, and in online play each player sees the other's cue on their turn. Every design
 is original and drawn in code: **Crimson Classic, Dubai Gold, Marina Teal, Desert Sand,
 Midnight Carbon, Royal Emerald, Pearl White** (different shaft, wrap, pattern, ring, and
@@ -79,9 +91,8 @@ for every cue, so play stays fair.
 8 Ball Red is a **PWA** (installable web app): open the Pages link, then either tap
 **Install 8 Ball Red app** if the button appears, or use the browser menu →
 **Add to Home Screen**. It then opens full-screen from its own icon and works offline
-for local modes (online still needs internet). The installed app opens in **landscape**
-for full-screen play. Updates arrive automatically when a new version is published —
-assets are versioned (`?v=4`) so phones don't mix old and new files.
+for local modes (online still needs internet). The installed app works in **either orientation** — portrait vertical table or landscape. Updates arrive automatically when a new version is published —
+assets are versioned (`?v=5`) so phones don't mix old and new files.
 
 A Play Store / App Store listing is a later step: it needs a developer account
 (and store review), then wrapping this same web game. The PWA is the free first step.
@@ -90,13 +101,14 @@ A Play Store / App Store listing is a later step: it needs a developer account
 
 - **Drag on the table** to aim (touch or mouse). The dashed line shows the cue-ball path,
   the ghost circle shows first contact, and the gold line shows where that ball should go.
-- **Aiming wheel** on the right side: drag your thumb **around the dial** for fine aim —
-  a big sweep makes only a small, precise angle change. The ◀ ▶ buttons under it (hold to
-  keep adjusting) and ←/→ arrow keys also fine-aim. The wheel is disabled while balls
-  move and on the computer's / online friend's turn.
-- **Red power bar** on the right: drag up for more power, down for less, then tap the big
-  **SHOOT** button (bottom-right, or Space). The cue stick pulls back with power and
-  lunges on the shot. You can't shoot while balls are moving.
+- **Fine aim:** in portrait, drag the **aiming ruler** along the bottom left/right;
+  in landscape, drag your thumb **around the aiming wheel** on the right. Both make
+  only small, precise angle changes. The ◀ ▶ buttons (landscape) and ←/→ arrow keys
+  also fine-aim. Disabled while balls move and on the computer's / friend's turn.
+- **Power bar:** across the top in portrait (drag right for more power), vertical on
+  the right in landscape (drag up). The cue stick pulls back with power and lunges on
+  the shot. Tap the big **SHOOT** button (or Space) to fire — you can't shoot while
+  balls are moving. Aiming at a wrong-group ball shows a red ⛔ warning (see above).
 - **Spin ball** bottom-left: drag the red dot to add english —
   top = follow through after contact, bottom = draw back, left/right = side spin that
   kicks off cushions. **Centre** resets it. (Simplified spin, but it changes real shots.)
@@ -124,10 +136,9 @@ A Play Store / App Store listing is a later step: it needs a developer account
 - No "rail after contact" or called-pocket rules in this version.
 
 **Full-screen troubleshooting:** if PLAY doesn't go full-screen, your browser is
-blocking it (common on iOS Safari and inside some in-app browsers). Rotate the phone
-sideways, or open the link in Chrome/Samsung Internet, or install the app to the home
-screen — installed mode is landscape and chrome-free. The game itself is identical
-either way; only the browser bars differ.
+blocking it (common on iOS Safari and inside some in-app browsers). Open the link in
+Chrome/Samsung Internet, or install the app to the home screen for chrome-free play
+in either orientation. The game itself is identical either way; only browser bars differ.
 
 ## Online beta — honest limitation
 
@@ -160,14 +171,14 @@ That needs an account and a little setup. Until it exists, Auto Match stays a di
 ## Files
 
 - `index.html` — home menu (modes, difficulty, city-table + cue pickers) + full-screen game screen
-- `styles.css` — original red/black/gold styling; menu portrait-friendly, game full-screen landscape overlays
+- `styles.css` — original red/black/gold styling; menu portrait-friendly, game full-screen portrait/landscape overlays
 - `game.js` — physics (incl. simplified spin), rules incl. scratch system, city tables,
   changeable cues, aiming wheel, fullscreen/orientation handling, difficulty AI, sound,
   effects, online beta, install prompt
 - `manifest.webmanifest` + `icon.svg` + `sw.js` — installable PWA with versioned offline cache
 - `.nojekyll` — tells GitHub Pages to serve the files as-is
 
-Assets are cache-busted with a version query (`styles.css?v=4`, `game.js?v=4`).
+Assets are cache-busted with a version query (`styles.css?v=5`, `game.js?v=5`).
 **When publishing a new version, bump the version** in `index.html` and `sw.js`
 (`CACHE_VERSION`) together, so phones never mix a new page with stale styling.
 

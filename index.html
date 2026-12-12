@@ -28,7 +28,7 @@ body{font-family:system-ui,-apple-system,Roboto,sans-serif;background:radial-gra
 .game-screen{position:fixed;inset:0;width:100dvw;height:100dvh;overflow:hidden;background:#0d0205}
 canvas#table{display:block;width:100%;height:100%;touch-action:none}
 </style>
-<link rel="stylesheet" href="styles.css?v=4">
+<link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
 
@@ -183,9 +183,9 @@ canvas#table{display:block;width:100%;height:100%;touch-action:none}
     <summary>❓ How to play</summary>
     <ul>
       <li><strong>Drag on the table</strong> to aim — the dashed line shows where the cue ball goes.</li>
-      <li><strong>Rotate your phone:</strong> tapping PLAY goes full-screen landscape — the whole screen is the table. If your browser blocks full-screen, turn the phone sideways yourself.</li>
-      <li>Use the <strong>aiming wheel</strong> on the right for fine aim (drag around it), drag the <strong>red power bar</strong> up or down, then tap <strong>SHOOT</strong>.</li>
-      <li>Pick your <strong>cue design</strong> on the menu or in pause (⏸) — looks only, every cue plays fair and equal.</li>
+      <li><strong>Portrait or landscape:</strong> tapping PLAY goes full-screen. Upright, the table stands vertical with your ball trays down the right side; sideways, the table fills the screen with the aiming wheel on the right.</li>
+      <li>Fine aim: drag the <strong>aiming ruler</strong> along the bottom (portrait) or the <strong>aiming wheel</strong> on the right (landscape). Drag the <strong>power bar</strong> (top in portrait), then tap <strong>SHOOT</strong>. Aiming at a wrong-group ball shows a red ⛔ marker.</li>
+      <li>Pick your <strong>cue design</strong> on the menu, with the 🎱 Cue button in game, or in pause (⏸) — looks only, every cue plays fair and equal.</li>
       <li>Tap the <strong>spin ball</strong> to add english: top = follow through, bottom = draw back, sides = cushion spin.</li>
       <li>First ball pocketed after the break decides solids (1–7) or stripes (9–15). Clear your group, then pocket the 8-ball to win.</li>
       <li><strong>Scratch:</strong> pocketing the cue ball is a scratch. You lose your turn and your opponent gets <strong>ball in hand</strong> — drag the cue ball to a free spot, then tap Place. Scratching while pocketing the 8-ball loses the game.</li>
@@ -198,11 +198,13 @@ canvas#table{display:block;width:100%;height:100%;touch-action:none}
   <footer class="menu-foot">An original friendly pool game. No coins, no real money — just bragging rights.</footer>
 </section>
 
-<!-- ============ GAME (full-screen landscape) ============ -->
+<!-- ============ GAME (full-screen, portrait vertical / landscape horizontal) ============ -->
 <section id="gameScreen" class="game-screen hidden">
   <div class="table-wrap">
     <canvas id="table" aria-label="Pool table. Drag on the table to aim, use the aiming wheel for fine aim, set power and spin, then press Shoot."></canvas>
     <div id="toast" class="toast hidden" role="alert"></div>
+    <div id="groupAnnounce" class="group-announce hidden" role="status" aria-live="polite"></div>
+    <div id="wrongBallLabel" class="wrong-ball-label hidden" role="alert">⛔ Wrong ball — that would be a foul</div>
     <div id="winOverlay" class="win-overlay hidden">
       <div class="win-card">
         <div class="win-trophy">🏆</div>
@@ -248,6 +250,8 @@ canvas#table{display:block;width:100%;height:100%;touch-action:none}
     <div id="message" class="message" role="status" aria-live="polite"></div>
   </div>
 
+  <div id="pocketedTray" class="pocketed-tray" aria-label="Pocketed balls"></div>
+
   <div class="top-buttons">
     <button id="onlineBtn" class="icon-btn hidden" type="button" aria-label="Online room panel">🌐</button>
     <button id="gameMuteBtn" class="icon-btn" type="button" aria-pressed="false" aria-label="Toggle sound">🔊</button>
@@ -290,6 +294,7 @@ canvas#table{display:block;width:100%;height:100%;touch-action:none}
   </div>
   <div class="shoot-wrap">
     <button id="placeBtn" class="place-btn hidden" type="button">✓ Place ball here</button>
+    <button id="cueBtn" class="cue-change-btn" type="button" aria-label="Change cue">🎱<span>Cue</span></button>
     <button id="shootBtn" class="shoot-btn" type="button">SHOOT</button>
   </div>
 
@@ -370,16 +375,6 @@ canvas#table{display:block;width:100%;height:100%;touch-action:none}
     </div>
   </div>
 
-  <!-- portrait prompt -->
-  <div id="rotateOverlay" class="rotate-overlay hidden">
-    <div class="rotate-card">
-      <div class="rotate-icon" aria-hidden="true">📱</div>
-      <h2>Rotate your phone</h2>
-      <p>8 Ball Red plays full-screen in landscape — the whole screen is the table.</p>
-      <button id="rotateBtn" class="action-btn gold" type="button">⛶ Full-screen landscape</button>
-      <button id="homeBtn" class="action-btn" type="button">🏠 Back to menu</button>
-    </div>
-  </div>
 
   <!-- kept for game actions wiring -->
   <section class="panel actions-panel hidden" aria-hidden="true">
@@ -389,6 +384,6 @@ canvas#table{display:block;width:100%;height:100%;touch-action:none}
 </section>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="game.js?v=4"></script>
+<script src="game.js?v=5"></script>
 </body>
 </html>

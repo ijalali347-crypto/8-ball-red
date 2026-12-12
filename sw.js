@@ -2,13 +2,13 @@
 /* 8 Ball Red service worker — versioned offline cache.
    Bump CACHE_VERSION whenever game files change so phones get the update
    instead of a stale mix of old CSS/JS with new HTML. */
-const CACHE_VERSION = 'v4';
+const CACHE_VERSION = 'v5';
 const CACHE_NAME = '8ballred-' + CACHE_VERSION;
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=4',
-  './game.js?v=4',
+  './styles.css?v=5',
+  './game.js?v=5',
   './manifest.webmanifest',
   './icon.svg'
 ];

@@ -107,6 +107,53 @@ function aimWheelDelta(prevPointerAngle, currPointerAngle, sensitivity) {
   return normalizeAngle(currPointerAngle - prevPointerAngle) * sens;
 }
 
+// ---------- View transform (landscape table / portrait vertical table) ----------
+// One logical physics table (1000x560). Landscape renders it as-is;
+// portrait rotates it so the rack is at the top and the cue ball at the
+// bottom: display = (y, 1000 - x) in unscaled display units (560x1000).
+function makeView(cssW, cssH, dpr) {
+  const portrait = cssH > cssW;
+  const dw = portrait ? TABLE.h : TABLE.w;
+  const dh = portrait ? TABLE.w : TABLE.h;
+  const scale = Math.min(cssW * dpr / dw, cssH * dpr / dh);
+  return { portrait, scale, dpr,
+           ox: (cssW * dpr - dw * scale) / 2,
+           oy: (cssH * dpr - dh * scale) / 2, cssW, cssH };
+}
+function logicalToDisplay(view, x, y) {
+  return view.portrait
+    ? { x: view.ox + y * view.scale, y: view.oy + (TABLE.w - x) * view.scale }
+    : { x: view.ox + x * view.scale, y: view.oy + y * view.scale };
+}
+function displayToLogical(view, px, py) {
+  return view.portrait
+    ? { x: TABLE.w - (py - view.oy) / view.scale, y: (px - view.ox) / view.scale }
+    : { x: (px - view.ox) / view.scale, y: (py - view.oy) / view.scale };
+}
+// Aim direction: portrait display angle = logical angle - 90 degrees.
+const logicalAimToDisplay = (portrait, a) => portrait ? normalizeAngle(a - Math.PI / 2) : normalizeAngle(a);
+const displayAimToLogical = (portrait, a) => portrait ? normalizeAngle(a + Math.PI / 2) : normalizeAngle(a);
+
+// ---------- Wrong-ball aim warning / trays ----------
+function isWrongTarget(s, hitId) {
+  if (!hitId || hitId === 0 || s.isBreak) return false;
+  const g = s.groups[s.turn];
+  if (!g) return hitId === 8;                    // open table: only 8 first is wrong
+  const cleared = remainingOf(s, s.turn).length === 0;
+  if (cleared) return hitId !== 8;               // on the 8: anything else is wrong
+  return groupOf(hitId) !== g;                   // opponent group or early 8
+}
+function trayState(s, player) {
+  const g = s.groups[player];
+  const ids = g === 'stripes' ? [9,10,11,12,13,14,15]
+            : g === 'solids' ? [1,2,3,4,5,6,7]
+            : (player === 0 ? [1,2,3,4,5,6,7] : [9,10,11,12,13,14,15]);
+  const pocketed = ids.filter(id => !s.balls[id].active);
+  const remaining = ids.filter(id => s.balls[id].active);
+  return { group: g, ids, pocketed, remaining,
+           onEight: !!g && remaining.length === 0 && s.balls[8].active };
+}
+
 // ---------- Rack / state ----------
 const RACK_ROWS = [[1], [9, 2], [3, 8, 10], [11, 4, 12, 5], [6, 13, 7, 14, 15]];
 function createRack() {
@@ -137,6 +184,7 @@ function createGameState(names, tableId, cueIds) {
     cueIds: [validCueId(cueIds && cueIds[0]) ? cueIds[0] : 'crimson-classic',
              validCueId(cueIds && cueIds[1]) ? cueIds[1] : 'midnight-carbon'],
     scratches: [0, 0],
+    pocketedOrder: [],          // object balls pocketed this game, in order
     names: [String(names && names[0] || 'Player 1').slice(0, 16),
             String(names && names[1] || 'Player 2').slice(0, 16)],
     shot: null,                 // {firstContact, pocketed:[], scratch, wasBreak, clearedBefore}
@@ -304,6 +352,9 @@ function evaluateShot(s) {
     s.scratches[me]++;
   }
   const non8 = shot.pocketed.filter(id => id !== 8);
+  if (!Array.isArray(s.pocketedOrder)) s.pocketedOrder = [];
+  for (const id of shot.pocketed)
+    if (id !== 0 && !s.pocketedOrder.includes(id)) s.pocketedOrder.push(id);
   s.isBreak = false;
 
   // 8-ball on the break: re-spot, no win/loss.
@@ -404,6 +455,9 @@ function validateMessage(m) {
                           typeof m.state.phase === 'string' &&
                           (m.state.tableId === undefined || validTableId(m.state.tableId)) &&
                           validCuePair(m.state.cueIds) &&
+                          (m.state.pocketedOrder === undefined ||
+                            (Array.isArray(m.state.pocketedOrder) && m.state.pocketedOrder.length <= 15 &&
+                             m.state.pocketedOrder.every(id => Number.isInteger(id) && id >= 1 && id <= 15))) &&
                           (m.state.scratches === undefined ||
                             (Array.isArray(m.state.scratches) && m.state.scratches.length === 2 &&
                              m.state.scratches.every(n => Number.isInteger(n) && n >= 0 && n < 1000)));
@@ -421,7 +475,9 @@ function serializeState(s) {
     tableId: validTableId(s.tableId) ? s.tableId : 'crimson',
     cueIds: [validCueId(s.cueIds && s.cueIds[0]) ? s.cueIds[0] : 'crimson-classic',
              validCueId(s.cueIds && s.cueIds[1]) ? s.cueIds[1] : 'midnight-carbon'],
-    scratches: Array.isArray(s.scratches) ? [s.scratches[0] | 0, s.scratches[1] | 0] : [0, 0]
+    scratches: Array.isArray(s.scratches) ? [s.scratches[0] | 0, s.scratches[1] | 0] : [0, 0],
+    pocketedOrder: Array.isArray(s.pocketedOrder)
+      ? s.pocketedOrder.filter(id => Number.isInteger(id) && id >= 1 && id <= 15) : []
   };
 }
 function applySerializedState(s, data) {
@@ -439,6 +495,9 @@ function applySerializedState(s, data) {
   if (validCuePair(data.cueIds) && Array.isArray(data.cueIds)) s.cueIds = data.cueIds.slice();
   if (Array.isArray(data.scratches) && data.scratches.length === 2)
     s.scratches = data.scratches.map(n => clamp(n | 0, 0, 999));
+  if (Array.isArray(data.pocketedOrder))
+    s.pocketedOrder = [...new Set(data.pocketedOrder.filter(id =>
+      Number.isInteger(id) && id >= 1 && id <= 15))];
 }
 
 if (typeof module !== 'undefined' && module.exports) {
@@ -447,7 +506,9 @@ if (typeof module !== 'undefined' && module.exports) {
     validateMessage, serializeState, applySerializedState,
     TABLE_THEMES, TABLE_IDS, validTableId, themeById,
     DIFFICULTY, validDifficulty, aiParamsFor,
-    CUES, CUE_IDS, validCueId, cueById, normalizeAngle, aimWheelDelta };
+    CUES, CUE_IDS, validCueId, cueById, normalizeAngle, aimWheelDelta,
+    makeView, logicalToDisplay, displayToLogical, logicalAimToDisplay,
+    displayAimToLogical, isWrongTarget, trayState };
 }
 
 // ================= Browser app =================
@@ -546,7 +607,9 @@ if (typeof document !== 'undefined') {
   function syncPowerUI() {
     const pct = clamp(power, 0, 100);
     $('powerFill').style.height = pct + '%';
+    $('powerFill').style.width = pct + '%';
     $('powerKnob').style.bottom = pct + '%';
+    $('powerKnob').style.left = pct + '%';
     $('powerBar').setAttribute('aria-valuenow', String(Math.round(pct)));
     $('powerValue').textContent = Math.round(pct) + '%';
   }
@@ -572,7 +635,7 @@ if (typeof document !== 'undefined') {
       (mode === 'online' && onlineRole === 'guest') ? [oppCue, selectedCueId]
                                                      : [selectedCueId, oppCue]);
     if (!keepScores) scores = [0, 0];
-    guestAim = null; spin = { x: 0, y: 0 }; effects = []; striking = null;
+    guestAim = null; spin = { x: 0, y: 0 }; effects = []; striking = null; prevGroups = [null, null];
     syncSpinUI(); syncPowerUI();
     resetAimToRack();
     state.message = state.isBreak ? 'Place the cue ball behind the line, then break!' : '';
@@ -582,15 +645,50 @@ if (typeof document !== 'undefined') {
   }
 
   // ----- UI -----
+  const miniBallHtml = (id, down, extra) => {
+    const stripe = id > 8;
+    return `<span class="mini-ball${down ? ' done' : ''}${extra || ''}" title="${id}" style="border-color:${id === 8 ? '#fff' : BALL_COLORS[id]};${id === 8 ? 'background:#151515;color:#fff' : stripe ? 'background:linear-gradient(180deg,#fff 22%,' + BALL_COLORS[id] + ' 22%,' + BALL_COLORS[id] + ' 78%,#fff 78%)' : 'background:' + BALL_COLORS[id]}">${id}</span>`;
+  };
   function miniBalls(player) {
-    const g = state.groups[player];
-    const ids = g ? state.balls.filter(b => groupOf(b.id) === g).map(b => b.id)
-                  : (player === 0 ? [1,2,3,4,5,6,7] : [9,10,11,12,13,14,15]);
-    return ids.map(id => {
-      const down = !state.balls[id].active;
-      const stripe = id > 8;
-      return `<span class="mini-ball${down ? ' done' : ''}" title="${id}" style="border-color:${BALL_COLORS[id]};${stripe ? 'background:linear-gradient(180deg,#fff 22%,' + BALL_COLORS[id] + ' 22%,' + BALL_COLORS[id] + ' 78%,#fff 78%)' : 'background:' + BALL_COLORS[id]}">${id}</span>`;
-    }).join('');
+    const tray = trayState(state, player);
+    let html = tray.ids.map(id => miniBallHtml(id, !state.balls[id].active)).join('');
+    if (tray.onEight) html += miniBallHtml(8, false, ' on-eight');
+    return html;
+  }
+  function syncPocketedTray() {
+    const el = $('pocketedTray');
+    if (!el) return;
+    const order = Array.isArray(state.pocketedOrder) ? state.pocketedOrder : [];
+    el.innerHTML = '<span class="pocketed-label">Pocketed</span>' +
+      (order.length ? order.map(id => miniBallHtml(id, false)).join('')
+                    : '<span class="pocketed-empty">—</span>');
+  }
+  let prevGroups = [null, null], announceTimer = null;
+  function syncGroupAnnouncement() {
+    const now = state.groups;
+    const justAssigned = !prevGroups[0] && !prevGroups[1] && now[0] && now[1];
+    prevGroups = [now[0], now[1]];
+    if (!justAssigned) return;
+    const cap = (g) => g === 'solids' ? 'Solids' : 'Stripes';
+    const el = $('groupAnnounce');
+    if (!el) return;
+    el.textContent = mode === 'local'
+      ? `${state.names[0]}: ${cap(now[0])}! · ${state.names[1]}: ${cap(now[1])}!`
+      : `You are ${cap(now[(mode === 'online' && onlineRole === 'guest') ? 1 : 0])}!`;
+    el.classList.remove('hidden');
+    el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+    clearTimeout(announceTimer);
+    announceTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+  }
+  function syncWrongWarning() {
+    const el = $('wrongBallLabel');
+    if (!el) return;
+    let wrong = false;
+    if (state.phase === 'aim' && (humanTurn() || guestAim)) {
+      const guide = aimGuide();
+      wrong = !!(guide.hitBall && isWrongTarget(state, guide.hitBall.id));
+    }
+    el.classList.toggle('hidden', !wrong);
   }
   function updateUI() {
     $('nameLabel0').textContent = state.names[0];
@@ -647,6 +745,9 @@ if (typeof document !== 'undefined') {
     $('placeBtn').classList.toggle('hidden', !(state.phase === 'ballInHand' && humanTurn()));
     $('onlinePanel').classList.toggle('hidden', !(mode === 'online' && onlinePanelOpen));
     $('onlineBtn').classList.toggle('hidden', mode !== 'online');
+    syncPocketedTray();
+    syncGroupAnnouncement();
+    syncWrongWarning();
     const wheel = $('aimWheel');
     if (wheel) {
       const wheelOn = state.phase === 'aim' && humanTurn() && !striking;
@@ -659,25 +760,27 @@ if (typeof document !== 'undefined') {
   // ----- rendering -----
   // Fixed logical table coordinates (1000x560); rendering letterboxes the
   // table into the full viewport so it is as large as possible, undistorted.
-  let view = { scale: 1, ox: 0, oy: 0, cssW: 1000, cssH: 560 };
+  let view = makeView(1000, 560, 1);
   function resize() {
+    // Portrait = vertical table with side rail; landscape = horizontal.
+    // Set the body class first so CSS reserves the rail/control areas,
+    // then measure the canvas box it leaves for the table.
+    const portrait = (window.innerHeight || 0) > (window.innerWidth || 0);
+    document.body.classList.toggle('portrait', portrait);
+    document.body.dataset.orientation = portrait ? 'portrait' : 'landscape';
     const w = canvas.clientWidth || window.innerWidth || TABLE.w;
     const h = canvas.clientHeight || window.innerHeight || TABLE.h;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.max(1, Math.round(w * dpr));
     canvas.height = Math.max(1, Math.round(h * dpr));
-    const scale = Math.min(canvas.width / TABLE.w, canvas.height / TABLE.h);
-    view = { scale, ox: (canvas.width - TABLE.w * scale) / 2,
-             oy: (canvas.height - TABLE.h * scale) / 2, cssW: w, cssH: h };
-    updateOrientationUI();
+    view = makeView(w, h, dpr);
+    view.portrait = portrait; // window orientation decides, not canvas box
+    const dw = portrait ? TABLE.h : TABLE.w, dh = portrait ? TABLE.w : TABLE.h;
+    view.scale = Math.min(canvas.width / dw, canvas.height / dh);
+    view.ox = (canvas.width - dw * view.scale) / 2;
+    view.oy = (canvas.height - dh * view.scale) / 2;
   }
-  function updateOrientationUI() {
-    const portrait = (window.innerHeight || 0) > (window.innerWidth || 0);
-    document.body.classList.toggle('portrait', portrait);
-    document.body.dataset.orientation = portrait ? 'portrait' : 'landscape';
-    const overlay = $('rotateOverlay');
-    if (overlay) overlay.classList.toggle('hidden', !(isPlaying && portrait));
-  }
+  function updateOrientationUI() { resize(); }
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', () => setTimeout(resize, 60));
   document.addEventListener('fullscreenchange', () => setTimeout(resize, 60));
@@ -725,7 +828,9 @@ if (typeof document !== 'undefined') {
       ctx.fillStyle = '#fff'; ctx.fill();
       ctx.fillStyle = '#111'; ctx.font = `800 ${b.id > 9 ? 11 : 13}px system-ui`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(String(b.id), b.x, b.y + 0.5);
+      ctx.save(); ctx.translate(b.x, b.y);
+      if (view.portrait) ctx.rotate(Math.PI / 2); // keep numbers upright
+      ctx.fillText(String(b.id), 0, 0.5); ctx.restore();
     } else {
       ctx.beginPath(); ctx.arc(b.x + 5, b.y - 4, 2.2, 0, Math.PI * 2);
       ctx.fillStyle = '#d92b2b'; ctx.fill();
@@ -745,7 +850,10 @@ if (typeof document !== 'undefined') {
     bg.addColorStop(0, theme0.felt[1]); bg.addColorStop(0.55, '#16040a'); bg.addColorStop(1, '#050103');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.setTransform(view.scale, 0, 0, view.scale, view.ox, view.oy);
+    if (view.portrait)
+      ctx.setTransform(0, -view.scale, view.scale, 0, view.ox, view.oy + TABLE.w * view.scale);
+    else
+      ctx.setTransform(view.scale, 0, 0, view.scale, view.ox, view.oy);
     // city-table rails with grain + accent pinstripe (original 8 Ball Red look)
     const theme = currentTheme();
     const wood = ctx.createLinearGradient(0, 0, TABLE.w, TABLE.h);
@@ -787,9 +895,12 @@ if (typeof document !== 'undefined') {
     ctx.fillStyle = theme.accent; ctx.globalAlpha = 0.22;
     ctx.font = '900 ' + (theme.emblem.length > 2 ? 40 : theme.emblem.length > 1 ? 52 : 64) + 'px system-ui';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(theme.emblem, TABLE.cx, TABLE.cy - 8);
+    ctx.save(); ctx.translate(TABLE.cx, TABLE.cy);
+    if (view.portrait) ctx.rotate(Math.PI / 2);
+    ctx.fillText(theme.emblem, 0, -8);
     ctx.globalAlpha = 0.30; ctx.font = '800 17px system-ui';
-    ctx.fillText(theme.name.toUpperCase(), TABLE.cx, TABLE.cy + 42);
+    ctx.fillText(theme.name.toUpperCase(), 0, 42);
+    ctx.restore();
     ctx.globalAlpha = 1;
     const vig = ctx.createRadialGradient(TABLE.cx, TABLE.cy, 240, TABLE.cx, TABLE.cy, 640);
     vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(0,0,0,.42)');
@@ -839,9 +950,11 @@ if (typeof document !== 'undefined') {
     const showAim = state.phase === 'aim' && (humanTurn() || guestAim);
     if (showAim) {
       const guide = aimGuide();
+      const wrongAim = !!(guide.hitBall && isWrongTarget(state, guide.hitBall.id));
       const ex = guide.cue.x + guide.dx * guide.t, ey = guide.cue.y + guide.dy * guide.t;
       ctx.save();
-      ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2.5; ctx.setLineDash([9, 8]);
+      ctx.strokeStyle = wrongAim ? 'rgba(255,45,70,.95)' : 'rgba(255,255,255,.85)';
+      ctx.lineWidth = 2.5; ctx.setLineDash(wrongAim ? [5, 6] : [9, 8]);
       ctx.beginPath();
       ctx.moveTo(guide.cue.x + guide.dx * (BALL_R + 3), guide.cue.y + guide.dy * (BALL_R + 3));
       ctx.lineTo(ex, ey); ctx.stroke();
@@ -851,7 +964,7 @@ if (typeof document !== 'undefined') {
         ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.stroke();
         const tx = guide.hitBall.x - ex, ty = guide.hitBall.y - ey;
         const tl = Math.hypot(tx, ty) || 1;
-        ctx.strokeStyle = 'rgba(251,191,36,.95)'; ctx.lineWidth = 3;
+        ctx.strokeStyle = wrongAim ? 'rgba(255,45,70,.95)' : 'rgba(251,191,36,.95)'; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.moveTo(guide.hitBall.x, guide.hitBall.y);
         ctx.lineTo(guide.hitBall.x + tx / tl * 64, guide.hitBall.y + ty / tl * 64); ctx.stroke();
       }
@@ -907,6 +1020,24 @@ if (typeof document !== 'undefined') {
       ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fill();
     }
     for (const b of state.balls) if (b.active) drawBall(b);
+    if (showAim) { // red no-entry marker over a wrong-group target
+      const guide2 = aimGuide();
+      if (guide2.hitBall && isWrongTarget(state, guide2.hitBall.id)) {
+        const hb = guide2.hitBall, r = BALL_R + 7;
+        ctx.save();
+        ctx.strokeStyle = '#ff2038'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(hb.x, hb.y, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(hb.x - r * 0.72, hb.y + r * 0.72);
+        ctx.lineTo(hb.x + r * 0.72, hb.y - r * 0.72); ctx.stroke();
+        ctx.fillStyle = '#ff2038'; ctx.font = '900 15px system-ui';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.save(); ctx.translate(hb.x, hb.y - r - 14);
+        if (view.portrait) ctx.rotate(Math.PI / 2);
+        ctx.fillText('Wrong ball', 0, 0); ctx.restore();
+        ctx.restore();
+      }
+    }
     // juice: pocket rings + impact flashes
     const now = performance.now();
     effects = effects.filter(e => now - e.t < e.life);
@@ -998,7 +1129,7 @@ if (typeof document !== 'undefined') {
     const r = canvas.getBoundingClientRect();
     const px = (ev.clientX - r.left) / (r.width || view.cssW) * canvas.width;
     const py = (ev.clientY - r.top) / (r.height || view.cssH) * canvas.height;
-    return { x: (px - view.ox) / view.scale, y: (py - view.oy) / view.scale };
+    return displayToLogical(view, px, py);
   }
   let dragging = false;
   canvas.addEventListener('pointerdown', (ev) => {
@@ -1020,6 +1151,7 @@ if (typeof document !== 'undefined') {
       const cue = cueBall(state);
       if (Math.hypot(p.x - cue.x, p.y - cue.y) > 12) {
         aimAngle = Math.atan2(p.y - cue.y, p.x - cue.x);
+        syncWrongWarning();
         sendAimThrottled();
       }
     }
@@ -1034,6 +1166,7 @@ if (typeof document !== 'undefined') {
   const fineAim = (deg) => {
     if (state.phase !== 'aim' || !humanTurn()) return;
     aimAngle += deg * Math.PI / 180;
+    syncWrongWarning();
     sendAimThrottled();
   };
   let fineTimer = null;
@@ -1053,7 +1186,7 @@ if (typeof document !== 'undefined') {
   // so a big thumb sweep makes a precise adjustment. Vertical drags near
   // the rim work too because they change the pointer angle around centre.
   const aimWheel = $('aimWheel');
-  let wheelDragging = false, wheelLastAngle = null;
+  let wheelDragging = false, wheelLastAngle = null, wheelLastX = null;
   const wheelPointerAngle = (ev) => {
     const r = aimWheel.getBoundingClientRect();
     return Math.atan2(ev.clientY - (r.top + r.height / 2),
@@ -1065,19 +1198,27 @@ if (typeof document !== 'undefined') {
     ev.preventDefault();
     wheelDragging = true;
     wheelLastAngle = wheelPointerAngle(ev);
+    wheelLastX = ev.clientX;
     try { aimWheel.setPointerCapture(ev.pointerId); } catch (e) {}
     aimWheel.classList.add('active');
   });
   aimWheel.addEventListener('pointermove', (ev) => {
     if (!wheelDragging) return;
     if (!wheelAllowed()) { wheelDragging = false; aimWheel.classList.remove('active'); return; }
-    const nowAngle = wheelPointerAngle(ev);
-    aimAngle = normalizeAngle(aimAngle + aimWheelDelta(wheelLastAngle, nowAngle));
-    wheelLastAngle = nowAngle;
+    if (view.portrait) { // horizontal fine-aim ruler along the bottom
+      const dxPx = ev.clientX - (wheelLastX === null ? ev.clientX : wheelLastX);
+      wheelLastX = ev.clientX;
+      aimAngle = normalizeAngle(aimAngle + dxPx * 0.00045);
+    } else {
+      const nowAngle = wheelPointerAngle(ev);
+      aimAngle = normalizeAngle(aimAngle + aimWheelDelta(wheelLastAngle, nowAngle));
+      wheelLastAngle = nowAngle;
+    }
+    syncWrongWarning();
     aimWheel.style.setProperty('--wheel-rot', (aimAngle * 180 / Math.PI) + 'deg');
     sendAimThrottled();
   });
-  const wheelStop = () => { wheelDragging = false; wheelLastAngle = null; aimWheel.classList.remove('active'); };
+  const wheelStop = () => { wheelDragging = false; wheelLastAngle = null; wheelLastX = null; aimWheel.classList.remove('active'); };
   aimWheel.addEventListener('pointerup', wheelStop);
   aimWheel.addEventListener('pointercancel', wheelStop);
   aimWheel.addEventListener('keydown', (ev) => {
@@ -1090,7 +1231,9 @@ if (typeof document !== 'undefined') {
   let powerDragging = false;
   const setPowerFromEvent = (ev) => {
     const r = powerBar.getBoundingClientRect();
-    power = clamp(Math.round((1 - (ev.clientY - r.top) / r.height) * 100), 5, 100);
+    power = view.portrait
+      ? clamp(Math.round(((ev.clientX - r.left) / r.width) * 100), 5, 100)
+      : clamp(Math.round((1 - (ev.clientY - r.top) / r.height) * 100), 5, 100);
     syncPowerUI(); sendAimThrottled();
   };
   powerBar.addEventListener('pointerdown', (ev) => {
@@ -1178,11 +1321,10 @@ if (typeof document !== 'undefined') {
       if (mode === 'local' && $('name1').value === 'Computer') $('name1').value = 'Player 2';
     });
   });
-  // Full-screen landscape play. Called from tap handlers (user gesture);
-  // every step is best-effort so unsupported browsers (e.g. iOS Safari,
-  // which has no element fullscreen / orientation lock) simply play in
-  // the normal viewport with the rotate prompt as guidance.
-  async function enterFullscreenLandscape() {
+  // Full-screen play in EITHER orientation: portrait gets the vertical
+  // table, landscape the horizontal one. No orientation lock is forced.
+  // Best-effort from tap handlers; unsupported browsers play windowed.
+  async function enterFullscreen() {
     try {
       const el = document.documentElement;
       if (el && el.requestFullscreen && !document.fullscreenElement) {
@@ -1190,10 +1332,6 @@ if (typeof document !== 'undefined') {
         catch (e) { await el.requestFullscreen(); }
       }
     } catch (e) { /* fullscreen blocked: play windowed */ }
-    try {
-      if (screen.orientation && screen.orientation.lock)
-        await screen.orientation.lock('landscape');
-    } catch (e) { /* orientation lock unsupported/blocked */ }
     setTimeout(resize, 80);
   }
   function exitFullscreenLandscape() {
@@ -1229,17 +1367,17 @@ if (typeof document !== 'undefined') {
     if (mode !== 'online') onlineRole = null;
     onlinePanelOpen = mode === 'online';
     showGame();
-    enterFullscreenLandscape(); // inside the tap gesture
+    enterFullscreen(); // inside the tap gesture
     newGame(false);
     updateUI();
     if (mode === 'online' && typeof Peer === 'undefined')
       setOnlineStatus('Online library could not load (no internet/CDN blocked). Local modes still work — try again when online.');
   });
-  $('rotateBtn').addEventListener('click', () => { enterFullscreenLandscape(); });
+  $('cueBtn').addEventListener('click', () => { $('pauseOverlay').classList.remove('hidden'); syncCuePicker(); });
   $('pauseBtn').addEventListener('click', () => { $('pauseOverlay').classList.remove('hidden'); syncCuePicker(); });
   $('resumeBtn').addEventListener('click', () => {
     $('pauseOverlay').classList.add('hidden');
-    enterFullscreenLandscape();
+    enterFullscreen();
   });
   $('onlineBtn').addEventListener('click', () => { onlinePanelOpen = !onlinePanelOpen; updateUI(); });
   $('closeOnlineBtn').addEventListener('click', () => { onlinePanelOpen = false; updateUI(); });
@@ -1252,7 +1390,6 @@ if (typeof document !== 'undefined') {
     if (isPlaying) ev.preventDefault();
   }, { passive: false });
   document.addEventListener('gesturestart', (ev) => { if (isPlaying) ev.preventDefault(); });
-  $('homeBtn').addEventListener('click', showMenu);
   $('winMenuBtn').addEventListener('click', showMenu);
   $('winRematchBtn').addEventListener('click', () => $('rematchBtn').click());
   $('newGameBtn').addEventListener('click', () => newGame(false));
@@ -1534,7 +1671,7 @@ if (typeof document !== 'undefined') {
   // service worker (versioned cache; guarded so file:// and old browsers never crash)
   if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js?v=4').catch(() => { /* offline cache is optional */ });
+      navigator.serviceWorker.register('sw.js?v=5').catch(() => { /* offline cache is optional */ });
     });
   }
 
