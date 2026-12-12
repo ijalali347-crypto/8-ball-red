@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0b3d2e">
+<title>8-Ball Pool Friends</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <h1>🎱 8-Ball Pool Friends</h1>
+  <button id="muteBtn" class="small-btn" type="button" aria-pressed="false">🔊 Sound on</button>
+</header>
+
+<section class="scoreboard" aria-label="Scoreboard">
+  <div class="player-card" id="card0">
+    <div class="player-head"><span class="player-name" id="nameLabel0">Player 1</span><span class="wins" id="wins0">0 wins</span></div>
+    <div class="group-label" id="group0">Open table</div>
+    <div class="remaining" id="remaining0" aria-label="Remaining balls"></div>
+  </div>
+  <div class="vs">VS</div>
+  <div class="player-card" id="card1">
+    <div class="player-head"><span class="player-name" id="nameLabel1">Player 2</span><span class="wins" id="wins1">0 wins</span></div>
+    <div class="group-label" id="group1">Open table</div>
+    <div class="remaining" id="remaining1" aria-label="Remaining balls"></div>
+  </div>
+</section>
+
+<div id="banner" class="banner" role="status" aria-live="polite">Player 1 to break</div>
+<div id="message" class="message" role="status" aria-live="polite"></div>
+
+<main class="table-wrap">
+  <canvas id="table" aria-label="Pool table. Drag on the table to aim, then set power and press Shoot."></canvas>
+</main>
+
+<section class="controls" aria-label="Shot controls">
+  <div class="fine-aim">
+    <button id="aimLeft" class="ctl-btn" type="button" aria-label="Fine aim left">◀</button>
+    <span>Fine aim</span>
+    <button id="aimRight" class="ctl-btn" type="button" aria-label="Fine aim right">▶</button>
+  </div>
+  <label class="power">
+    <span>Power <strong id="powerValue">55%</strong></span>
+    <input id="power" type="range" min="5" max="100" value="55" step="1">
+  </label>
+  <button id="placeBtn" class="place-btn hidden" type="button">✓ Place ball here</button>
+  <button id="shootBtn" class="shoot-btn" type="button">SHOOT</button>
+</section>
+
+<section class="panel setup">
+  <h2>Game setup</h2>
+  <div class="setup-grid">
+    <label>Mode
+      <select id="mode">
+        <option value="local">2 players — same phone</option>
+        <option value="ai">Me vs computer</option>
+        <option value="online">Online beta — room code</option>
+      </select>
+    </label>
+    <label>Your name
+      <input id="name0" type="text" maxlength="16" value="Player 1" autocomplete="off">
+    </label>
+    <label>Friend / computer name
+      <input id="name1" type="text" maxlength="16" value="Player 2" autocomplete="off">
+    </label>
+  </div>
+  <div class="setup-actions">
+    <button id="newGameBtn" class="action-btn" type="button">↻ New game</button>
+    <button id="rematchBtn" class="action-btn" type="button">🏆 Rematch</button>
+  </div>
+  <p class="hint">Drag on the table to aim. Use ◀ ▶ for fine aim, set power, then SHOOT. After a foul, drag the cue ball to a free spot and tap “Place ball here”.</p>
+</section>
+
+<section class="panel online hidden" id="onlinePanel">
+  <h2>Online beta <span class="beta">BETA</span></h2>
+  <p>Direct phone-to-phone play with a room code. One player creates a room and shares the code; the friend joins with that code. Some Wi-Fi/mobile networks block direct connections — if it fails, local modes still work, and a small backend server is the reliable next step.</p>
+  <div class="online-actions">
+    <button id="createRoomBtn" class="action-btn" type="button">Create room</button>
+    <span class="or">or</span>
+    <input id="joinCode" type="text" maxlength="6" placeholder="CODE" autocomplete="off" autocapitalize="characters" aria-label="Room code">
+    <button id="joinRoomBtn" class="action-btn" type="button">Join room</button>
+  </div>
+  <div id="roomCode" class="room-code hidden"></div>
+  <div id="onlineStatus" class="online-status" role="status" aria-live="polite">Not connected.</div>
+</section>
+
+<section class="panel rules">
+  <h2>Rules (simplified)</h2>
+  <ul>
+    <li>The table is <strong>open</strong> after the break. The first ball legally pocketed after the break decides solids (1–7) and stripes (9–15).</li>
+    <li>Pocket your own ball legally and you shoot again. Pocket only your opponent's ball and your turn ends (their ball stays down).</li>
+    <li><strong>Fouls:</strong> scratching (cue ball pocketed), hitting no ball, or hitting the wrong group first. A foul gives your opponent ball-in-hand anywhere.</li>
+    <li>Clear your group, then pocket the 8-ball to win. Pocketing the 8 early, or scratching while pocketing it, loses. An 8-ball on the break is re-spotted.</li>
+    <li>No “rail after contact” or called-pocket rules in this friendly version.</li>
+  </ul>
+</section>
+
+<footer>Made for friendly games. Online room codes are beta — see the note above.</footer>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
