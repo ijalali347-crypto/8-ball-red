@@ -4,8 +4,31 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#14060a">
+<meta name="description" content="8 Ball Red — an original friendly pool game with UAE city tables. Play vs computer, pass and play, or online room-code beta.">
 <title>8 Ball Red — Pool with Friends</title>
-<link rel="stylesheet" href="styles.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+/* Critical fallback: menu stays presentable even if styles.css is delayed/cached stale. */
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{font-family:system-ui,-apple-system,Roboto,sans-serif;background:radial-gradient(900px 500px at 50% -10%,#5a0f1d,transparent 60%),linear-gradient(180deg,#1a0509,#0d0205);color:#f7ead9;min-height:100dvh;overflow-x:hidden}
+.hidden{display:none!important}
+.menu-screen{max-width:560px;margin:0 auto;padding:28px 18px 34px;text-align:center;position:relative}
+.logo-ball{width:118px;height:118px;margin:0 auto 10px;border-radius:50%;background:radial-gradient(circle at 32% 26%,#ff8a94,#e0112e 40%,#4d000d);display:grid;place-items:center;box-shadow:0 0 0 5px rgba(255,205,110,.85)}
+.logo-ball span{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#16030a;font-size:34px;font-weight:900}
+.logo-title{margin:0;font-size:clamp(40px,11vw,58px);font-weight:900;color:#fff3df}
+.menu-card{margin-top:16px;padding:18px;border-radius:22px;text-align:left;background:rgba(24,3,9,.94);border:1.5px solid rgba(255,90,110,.35)}
+.field{display:block;margin-bottom:12px;color:#ffcf6e;font-weight:700;font-size:13px}
+.field input{display:block;width:100%;margin-top:6px;padding:13px;border-radius:13px;border:2px solid rgba(255,205,110,.4);background:rgba(0,0,0,.5);color:#fff;font-size:17px}
+.mode-grid{display:grid;gap:10px;margin:6px 0 16px}
+.mode-btn{display:block;width:100%;text-align:left;padding:13px 16px;border-radius:16px;color:#f7ead9;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.16);font-family:inherit}
+.mode-btn.selected{border-color:#ffd97a;background:rgba(217,4,41,.45)}
+.play-btn{width:100%;padding:17px;font-size:26px;font-weight:900;color:#fff;border:none;border-radius:18px;background:linear-gradient(180deg,#ff4d63,#d90429 55%,#9c001e)}
+.game-screen{max-width:1080px;margin:0 auto;padding:10px}
+canvas#table{display:block;width:100%;aspect-ratio:1000/560;touch-action:none}
+</style>
+<link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body>
 
@@ -32,19 +55,19 @@
       <input id="name0" type="text" maxlength="16" value="Player 1" autocomplete="off">
     </label>
     <label class="field">Friend / computer name
-      <input id="name1" type="text" maxlength="16" value="Player 2" autocomplete="off">
+      <input id="name1" type="text" maxlength="16" value="Computer" autocomplete="off">
     </label>
 
     <div class="mode-grid" role="radiogroup" aria-label="Choose mode">
-      <button class="mode-btn selected" type="button" data-mode="online" role="radio" aria-checked="true">
+      <button class="mode-btn" type="button" data-mode="online" role="radio" aria-checked="false">
         <span class="mode-icon">🌐</span>
         <span class="mode-name">Online vs Friend</span>
         <span class="mode-desc">Room code, own phones</span>
       </button>
-      <button class="mode-btn" type="button" data-mode="ai" role="radio" aria-checked="false">
+      <button class="mode-btn selected" type="button" data-mode="ai" role="radio" aria-checked="true">
         <span class="mode-icon">🤖</span>
         <span class="mode-name">Vs Computer</span>
-        <span class="mode-desc">Practice solo</span>
+        <span class="mode-desc">Practice solo — start here</span>
       </button>
       <button class="mode-btn" type="button" data-mode="local" role="radio" aria-checked="false">
         <span class="mode-icon">👥</span>
@@ -53,7 +76,64 @@
       </button>
     </div>
 
+    <div class="menu-section" id="difficultySection">
+      <div class="section-title">🤖 Computer difficulty</div>
+      <div class="segmented" role="radiogroup" aria-label="Computer difficulty">
+        <button class="diff-btn" type="button" data-difficulty="easy" role="radio" aria-checked="false">Easy</button>
+        <button class="diff-btn selected" type="button" data-difficulty="normal" role="radio" aria-checked="true">Normal</button>
+        <button class="diff-btn" type="button" data-difficulty="hard" role="radio" aria-checked="false">Hard</button>
+      </div>
+    </div>
+
+    <div class="menu-section">
+      <div class="section-title">🏙️ Choose your table <span class="section-note">all unlocked</span></div>
+      <div class="table-grid" role="radiogroup" aria-label="Choose table">
+        <button class="table-btn selected" type="button" data-table="crimson" role="radio" aria-checked="true" style="--felt:#a30f2c;--rail:#3a1408;--accent:#f2b705">
+          <span class="table-preview" aria-hidden="true"><span class="preview-emblem">8</span></span>
+          <span class="table-name">Crimson Classic</span>
+          <span class="table-desc">Original red</span>
+        </button>
+        <button class="table-btn" type="button" data-table="dubai-marina" role="radio" aria-checked="false" style="--felt:#0b5e63;--rail:#12303a;--accent:#ffd97a">
+          <span class="table-preview" aria-hidden="true"><span class="preview-emblem">8</span></span>
+          <span class="table-name">Dubai Marina</span>
+          <span class="table-desc">Deep teal · gold</span>
+        </button>
+        <button class="table-btn" type="button" data-table="abu-dhabi-corniche" role="radio" aria-checked="false" style="--felt:#173a6b;--rail:#4a3520;--accent:#e8cf9a">
+          <span class="table-preview" aria-hidden="true"><span class="preview-emblem">8</span></span>
+          <span class="table-name">Abu Dhabi Corniche</span>
+          <span class="table-desc">Navy · sand</span>
+        </button>
+        <button class="table-btn" type="button" data-table="sharjah-heritage" role="radio" aria-checked="false" style="--felt:#6e1423;--rail:#3d2417;--accent:#f3e5c3">
+          <span class="table-preview" aria-hidden="true"><span class="preview-emblem">8</span></span>
+          <span class="table-name">Sharjah Heritage</span>
+          <span class="table-desc">Maroon · cream</span>
+        </button>
+        <button class="table-btn" type="button" data-table="al-ain-oasis" role="radio" aria-checked="false" style="--felt:#0d6b45;--rail:#2e2a18;--accent:#d99a4e">
+          <span class="table-preview" aria-hidden="true"><span class="preview-emblem">8</span></span>
+          <span class="table-name">Al Ain Oasis</span>
+          <span class="table-desc">Emerald · bronze</span>
+        </button>
+        <button class="table-btn" type="button" data-table="fujairah-coast" role="radio" aria-checked="false" style="--felt:#1167a8;--rail:#17384a;--accent:#ff8a70">
+          <span class="table-preview" aria-hidden="true"><span class="preview-emblem">8</span></span>
+          <span class="table-name">Fujairah Coast</span>
+          <span class="table-desc">Ocean blue · coral</span>
+        </button>
+        <button class="table-btn" type="button" data-table="ras-al-khaimah-peaks" role="radio" aria-checked="false" style="--felt:#3d4a5a;--rail:#22262c;--accent:#ffb02e">
+          <span class="table-preview" aria-hidden="true"><span class="preview-emblem">8</span></span>
+          <span class="table-name">Ras Al Khaimah Peaks</span>
+          <span class="table-desc">Slate · amber</span>
+        </button>
+      </div>
+    </div>
+
     <button id="playBtn" class="play-btn" type="button">▶&nbsp; PLAY</button>
+
+    <button id="autoMatchBtn" class="auto-match-btn" type="button" disabled aria-disabled="true">
+      ⚡ Auto Match <span class="coming-soon">COMING SOON</span>
+      <span class="auto-match-desc">Automatic matching needs the online backend — room codes work in beta for now.</span>
+    </button>
+    <button id="installBtn" class="install-btn hidden" type="button">📲 Install 8 Ball Red app</button>
+    <p class="install-hint" id="installHint">Tip: use your browser menu → <strong>Add to Home Screen</strong> to install it like an app.</p>
   </div>
 
   <details class="howto">
@@ -63,7 +143,9 @@
       <li>Use <strong>◀ ▶</strong> for fine aim, drag the <strong>red power bar</strong> up or down, then tap <strong>SHOOT</strong>.</li>
       <li>Tap the <strong>spin ball</strong> to add english: top = follow through, bottom = draw back, sides = cushion spin.</li>
       <li>First ball pocketed after the break decides solids (1–7) or stripes (9–15). Clear your group, then pocket the 8-ball to win.</li>
-      <li>Fouls (scratch, no contact, wrong ball first) give your opponent ball-in-hand: drag the cue ball to a free spot.</li>
+      <li><strong>Scratch:</strong> pocketing the cue ball is a scratch. You lose your turn and your opponent gets <strong>ball in hand</strong> — drag the cue ball to a free spot, then tap Place. Scratching while pocketing the 8-ball loses the game.</li>
+      <li>Other fouls (no contact, wrong ball first) also give ball in hand.</li>
+      <li>Pick a <strong>city table</strong> and computer difficulty on the menu — your choices are saved on this phone.</li>
       <li><strong>Online:</strong> one player creates a room and shares the 6-letter code; the friend joins with it. It's a direct phone-to-phone beta — some networks may block it.</li>
     </ul>
   </details>
@@ -80,6 +162,7 @@
         <div class="player-head"><span class="player-name" id="nameLabel0">Player 1</span><span class="wins" id="wins0">🏆 0</span></div>
         <div class="group-label" id="group0">Open table</div>
         <div class="remaining" id="remaining0" aria-label="Remaining balls"></div>
+        <div class="scratch-count" id="scratch0">Scratches: 0</div>
       </div>
       <div class="turn-timer"><div class="turn-timer-fill" id="timer0"></div></div>
     </div>
@@ -90,11 +173,13 @@
         <div class="player-head"><span class="player-name" id="nameLabel1">Player 2</span><span class="wins" id="wins1">🏆 0</span></div>
         <div class="group-label" id="group1">Open table</div>
         <div class="remaining" id="remaining1" aria-label="Remaining balls"></div>
+        <div class="scratch-count" id="scratch1">Scratches: 0</div>
       </div>
       <div class="turn-timer"><div class="turn-timer-fill" id="timer1"></div></div>
     </div>
   </header>
 
+  <div id="tableName" class="table-name-banner">🏙️ Crimson Classic</div>
   <div id="banner" class="banner" role="status" aria-live="polite">Player 1 to break</div>
   <div id="message" class="message" role="status" aria-live="polite"></div>
 
@@ -126,6 +211,7 @@
       </div>
       <div class="spin-wrap">
         <span class="ctl-label">SPIN</span>
+        <span class="spin-caption">Follow ↑ · Draw ↓<br>Left ← · Right →</span>
         <div id="spinBall" class="spin-ball" role="slider" aria-label="Cue ball spin. Drag the dot: top follow, bottom draw, sides english." tabindex="0">
           <div class="spin-cross-h"></div><div class="spin-cross-v"></div>
           <div id="spinDot" class="spin-dot"></div>
@@ -169,7 +255,8 @@
     <ul>
       <li>The table is <strong>open</strong> after the break. The first ball legally pocketed after the break decides solids (1–7) and stripes (9–15).</li>
       <li>Pocket your own ball legally and you shoot again. Pocket only your opponent's ball and your turn ends (their ball stays down).</li>
-      <li><strong>Fouls:</strong> scratching, hitting no ball, or hitting the wrong group first. A foul gives your opponent ball-in-hand anywhere.</li>
+      <li><strong>Scratch system:</strong> pocket the cue ball and it's a scratch — big banner, scratch counter goes up, turn passes, and your opponent gets ball in hand anywhere (drag cue ball + Place). Scratch on the 8-ball = you lose.</li>
+      <li><strong>Other fouls:</strong> hitting no ball, or hitting the wrong group first. Same ball-in-hand penalty.</li>
       <li>Clear your group, then pocket the 8-ball to win. Pocketing the 8 early, or scratching while pocketing it, loses. An 8-ball on the break is re-spotted.</li>
       <li>Spin is simplified: follow/draw changes the cue ball after contact; side spin kicks off cushions. No rail-after-contact or called-pocket rules.</li>
     </ul>
@@ -177,6 +264,6 @@
 </section>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="game.js"></script>
+<script src="game.js?v=3"></script>
 </body>
 </html>

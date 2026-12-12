@@ -1,6 +1,6 @@
 # 🎱 8 Ball Red — Pool with Friends
 
-A friendly 8-ball pool game that runs in the phone browser — no install, no build step.
+A friendly 8-ball pool game that runs in the phone browser — no build step, and installable like an app (see below).
 Plain HTML/CSS/JavaScript (`index.html`, `styles.css`, `game.js`), made to be hosted free on **GitHub Pages**.
 
 **Original design note:** 8 Ball Red has its own name, red/black/gold identity, logo, table,
@@ -22,13 +22,44 @@ python3 -m http.server 8000
 
 ## Modes (home menu)
 
+- **🤖 Vs Computer** (default) — a simple AI that aims at a legal ball and pocket, with
+  human-like error. Pick **Easy / Normal / Hard** on the menu: difficulty changes the
+  computer's aim error, how thin a cut it will attempt, and power accuracy.
 - **🌐 Online vs Friend** — room-code play on separate phones (beta, see below).
-- **🤖 Vs Computer** — a simple AI that aims at a legal ball and pocket, with a little human-like error.
 - **👥 Pass & Play** — 2 players on the same phone. Player 1 breaks.
+- **⚡ Auto Match — coming soon.** Automatic matching is *not* faked: it needs the online
+  backend (roadmap below). The menu button is disabled until that exists.
 
 Enter names on the home menu, pick a mode, tap **PLAY**. The menu shows your lifetime
 wins/games (saved only in your own browser). In game, the scoreboard tracks games won;
 **Rematch** keeps the score, **New game** resets it, 🏠 returns to the menu.
+
+## City tables 🏙️
+
+Pick your table on the home menu — **all unlocked**, choice saved on your phone, and in
+online play the host's table is sent to the guest so both phones see the same table.
+Every table is an original design with its own felt, rails, accent, and centre emblem:
+
+| Table | Look |
+|---|---|
+| Crimson Classic | Original red felt, dark wood, gold |
+| Dubai Marina | Deep teal felt, gold accents |
+| Abu Dhabi Corniche | Navy felt, sand accents |
+| Sharjah Heritage | Maroon felt, cream accents |
+| Al Ain Oasis | Emerald felt, bronze accents |
+| Fujairah Coast | Ocean-blue felt, coral accents |
+| Ras Al Khaimah Peaks | Slate felt, amber accents |
+
+## Install it like an app 📲
+
+8 Ball Red is a **PWA** (installable web app): open the Pages link, then either tap
+**Install 8 Ball Red app** if the button appears, or use the browser menu →
+**Add to Home Screen**. It then opens full-screen from its own icon and works offline
+for local modes (online still needs internet). Updates arrive automatically when a new
+version is published — assets are versioned (`?v=3`) so phones don't mix old and new files.
+
+A Play Store / App Store listing is a later step: it needs a developer account
+(and store review), then wrapping this same web game. The PWA is the free first step.
 
 ## Controls
 
@@ -53,9 +84,12 @@ wins/games (saved only in your own browser). In game, the scoreboard tracks game
   assigns solids (1–7) and stripes (9–15). Balls pocketed on the break don't assign groups.
 - Pocket your own ball legally and you shoot again. Pocketing only your opponent's ball
   ends your turn (their ball stays down).
-- **Fouls:** scratching (cue ball pocketed), hitting no ball, or hitting the wrong group
-  first (including the 8-ball first on an open table). A foul gives your opponent
-  ball-in-hand anywhere.
+- **Scratch system:** pocketing the cue ball is a **scratch** — a big SCRATCH banner
+  shows, that player's scratch counter in the scoreboard goes up, the turn passes, and
+  the opponent gets **ball in hand anywhere**: drag the cue ball to a free spot and tap
+  **Place ball here**. Scratching while pocketing the 8-ball loses the game.
+- **Other fouls:** hitting no ball, or hitting the wrong group first (including the
+  8-ball first on an open table). Same ball-in-hand penalty.
 - Clear your group, then pocket the 8-ball to win. Pocketing the 8 early, or scratching
   while pocketing it, loses. An 8-ball on the break is re-spotted.
 - No "rail after contact" or called-pocket rules in this version.
@@ -77,16 +111,29 @@ online panel says so — **local modes keep working either way**. Room codes are
 passwords; anyone with the code could join, so share codes only with your friend and
 create a fresh room each session.
 
-**Reliable next step:** a small backend (for example Cloudflare Workers + Durable Objects,
-or Firebase/Supabase realtime) to hold rooms and relay/authoritatively simulate shots.
-That needs an account and a little setup, and would replace the PeerJS beta.
+**Reliable next step / Auto Match roadmap:** a small backend (for example Cloudflare
+Workers + Durable Objects, or Firebase/Supabase realtime) that provides:
+
+1. A **matchmaking queue** — tap Auto Match, get paired with another waiting player.
+2. **Server-held rooms** — the backend relays (or authoritatively simulates) shots,
+   replacing the PeerJS direct-connection beta and its NAT problems.
+3. Optional accounts/profiles later (names, wins, friends list) — not required to play.
+
+That needs an account and a little setup. Until it exists, Auto Match stays a disabled
+"coming soon" button and room codes are the online option.
 
 ## Files
 
-- `index.html` — home menu + game screen structure
+- `index.html` — home menu (modes, difficulty, city-table picker) + game screen
 - `styles.css` — original red/black/gold mobile-first styling (portrait and landscape)
-- `game.js` — physics (incl. simplified spin), rules, AI, sound, effects, and online beta
+- `game.js` — physics (incl. simplified spin), rules incl. scratch system, city tables,
+  difficulty AI, sound, effects, online beta, install prompt
+- `manifest.webmanifest` + `icon.svg` + `sw.js` — installable PWA with versioned offline cache
 - `.nojekyll` — tells GitHub Pages to serve the files as-is
+
+Assets are cache-busted with a version query (`styles.css?v=3`, `game.js?v=3`).
+**When publishing a new version, bump the version** in `index.html` and `sw.js`
+(`CACHE_VERSION`) together, so phones never mix a new page with stale styling.
 
 No secrets, API keys, or personal data are in this repo. Keep it that way — never commit
 passwords or tokens, especially in a public repo.

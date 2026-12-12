@@ -25,6 +25,43 @@ const BALL_COLORS = {
 const groupOf = (id) => (id >= 1 && id <= 7 ? 'solids' : id >= 9 && id <= 15 ? 'stripes' : null);
 const otherGroup = (g) => (g === 'solids' ? 'stripes' : 'solids');
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+// ---------- City tables (original UAE-themed designs, all unlocked) ----------
+const TABLE_THEMES = [
+  { id: 'crimson', name: 'Crimson Classic', emblem: '8',
+    felt: ['#a30f2c', '#7d0a22', '#4d0514'], rail: ['#3a1408', '#1c0703', '#46200c', '#170502'],
+    accent: '#f2b705', diamond: '#f2b705', glow: 'rgba(255,120,140,.35)' },
+  { id: 'dubai-marina', name: 'Dubai Marina', emblem: 'DM',
+    felt: ['#0f7a80', '#0b5e63', '#063a40'], rail: ['#1d4654', '#0d2833', '#26586a', '#081c24'],
+    accent: '#ffd97a', diamond: '#ffd97a', glow: 'rgba(110,230,220,.35)' },
+  { id: 'abu-dhabi-corniche', name: 'Abu Dhabi Corniche', emblem: 'AD',
+    felt: ['#21508f', '#173a6b', '#0d2342'], rail: ['#5d452a', '#3a2a18', '#6f5433', '#2a1e10'],
+    accent: '#e8cf9a', diamond: '#e8cf9a', glow: 'rgba(150,190,255,.35)' },
+  { id: 'sharjah-heritage', name: 'Sharjah Heritage', emblem: 'SH',
+    felt: ['#8c1d30', '#6e1423', '#420b15'], rail: ['#4d2f1e', '#2e1a0f', '#5f3b26', '#211208'],
+    accent: '#f3e5c3', diamond: '#f3e5c3', glow: 'rgba(255,190,160,.35)' },
+  { id: 'al-ain-oasis', name: 'Al Ain Oasis', emblem: 'AA',
+    felt: ['#12855a', '#0d6b45', '#07402a'], rail: ['#3d3820', '#242112', '#4d4628', '#17140b'],
+    accent: '#d99a4e', diamond: '#d99a4e', glow: 'rgba(140,255,190,.32)' },
+  { id: 'fujairah-coast', name: 'Fujairah Coast', emblem: 'FJ',
+    felt: ['#1783c9', '#1167a8', '#0a426e'], rail: ['#1f4a63', '#12303f', '#2a5d7d', '#0b212e'],
+    accent: '#ff8a70', diamond: '#ffb09c', glow: 'rgba(150,220,255,.38)' },
+  { id: 'ras-al-khaimah-peaks', name: 'Ras Al Khaimah Peaks', emblem: 'RAK',
+    felt: ['#54687e', '#3d4a5a', '#232c36'], rail: ['#2e333b', '#1a1e24', '#3a414c', '#12151a'],
+    accent: '#ffb02e', diamond: '#ffb02e', glow: 'rgba(200,220,255,.32)' }
+];
+const TABLE_IDS = TABLE_THEMES.map(t => t.id);
+const validTableId = (id) => TABLE_IDS.includes(id);
+const themeById = (id) => TABLE_THEMES.find(t => t.id === id) || TABLE_THEMES[0];
+
+// ---------- Computer difficulty ----------
+const DIFFICULTY = {
+  easy:   { error: 0.05,  cutLimit: 0.8,  powerJitter: 16 },
+  normal: { error: 0.022, cutLimit: 1.25, powerJitter: 7 },
+  hard:   { error: 0.007, cutLimit: 1.4,  powerJitter: 2 }
+};
+const validDifficulty = (d) => Object.prototype.hasOwnProperty.call(DIFFICULTY, d);
+const aiParamsFor = (d) => DIFFICULTY[validDifficulty(d) ? d : 'normal'];
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 // ---------- Rack / state ----------
@@ -43,7 +80,7 @@ function createRack() {
   return balls.sort((a, b) => a.id - b.id);
 }
 
-function createGameState(names) {
+function createGameState(names, tableId) {
   return {
     balls: createRack(),
     turn: 0,
@@ -53,6 +90,8 @@ function createGameState(names) {
     breakPlacement: true,       // cue ball must stay behind the head string
     winner: null,
     message: '',
+    tableId: validTableId(tableId) ? tableId : 'crimson',
+    scratches: [0, 0],
     names: [String(names && names[0] || 'Player 1').slice(0, 16),
             String(names && names[1] || 'Player 2').slice(0, 16)],
     shot: null,                 // {firstContact, pocketed:[], scratch, wasBreak, clearedBefore}
@@ -215,6 +254,10 @@ function evaluateShot(s) {
   const me = s.turn, opp = 1 - me;
   const myName = s.names[me], oppName = s.names[opp];
   const pocketed8 = shot.pocketed.includes(8);
+  if (shot.scratch) { // explicit scratch system: counter + banner message
+    if (!Array.isArray(s.scratches)) s.scratches = [0, 0];
+    s.scratches[me]++;
+  }
   const non8 = shot.pocketed.filter(id => id !== 8);
   s.isBreak = false;
 
@@ -222,7 +265,7 @@ function evaluateShot(s) {
   if (pocketed8 && shot.wasBreak) {
     respot8(s);
     s.message = '8-ball on the break — re-spotted. Table stays open.';
-    if (shot.scratch) return foulTurn(s, 'Scratch on the break.');
+    if (shot.scratch) return foulTurn(s, '💥 SCRATCH on the break! Cue ball pocketed.');
     if (non8.length) { s.phase = 'aim'; return { type: 'continue' }; }
     s.turn = opp; s.phase = 'aim'; return { type: 'turn' };
   }
@@ -234,14 +277,14 @@ function evaluateShot(s) {
     s.message = legalWin
       ? `🏆 ${myName} pockets the 8-ball and wins!`
       : (shot.scratch
-          ? `${myName} scratched on the 8-ball — ${oppName} wins!`
+          ? `💥 SCRATCH on the 8-ball! ${myName} loses — ${oppName} wins!`
           : `${myName} pocketed the 8-ball too early — ${oppName} wins!`);
     return { type: 'gameOver', winner: s.winner };
   }
 
   // Fouls
   let foul = null;
-  if (shot.scratch) foul = 'Scratch! Cue ball pocketed.';
+  if (shot.scratch) foul = '💥 SCRATCH! Cue ball pocketed.';
   else if (shot.firstContact === null) foul = 'Foul — no ball contacted.';
   else if (!shot.wasBreak && s.groups[me]) {
     const first = shot.firstContact;
@@ -299,18 +342,25 @@ const spinFromMsg = (m) => ({ x: isNum(m.spinX, -1, 1) ? m.spinX : 0,
 function validateMessage(m) {
   if (!m || typeof m !== 'object' || typeof m.type !== 'string') return false;
   switch (m.type) {
-    case 'hello':  return typeof m.name === 'string' && m.name.length <= 16;
+    case 'hello':  return typeof m.name === 'string' && m.name.length <= 16 &&
+                          (m.tableId === undefined || validTableId(m.tableId));
     case 'aim':    return isNum(m.angle, -Math.PI * 2, Math.PI * 2) && isNum(m.power, 0, 100) && validSpin(m);
     case 'shoot':  return isNum(m.angle, -Math.PI * 2, Math.PI * 2) && isNum(m.power, 0, 100) && validSpin(m);
     case 'place':  return isNum(m.x, TABLE.left, TABLE.right) && isNum(m.y, TABLE.top, TABLE.bottom);
-    case 'welcome': return typeof m.name === 'string' && m.name.length <= 16;
+    case 'welcome': return typeof m.name === 'string' && m.name.length <= 16 &&
+                          (m.tableId === undefined || validTableId(m.tableId));
     case 'state':  return !!m.state && Array.isArray(m.state.balls) && m.state.balls.length === 16 &&
                           m.state.balls.every(b => b && isNum(b.x, -50, TABLE.w + 50) && isNum(b.y, -50, TABLE.h + 50) &&
                                                    typeof b.active === 'boolean') &&
                           (m.state.turn === 0 || m.state.turn === 1) &&
-                          typeof m.state.phase === 'string';
+                          typeof m.state.phase === 'string' &&
+                          (m.state.tableId === undefined || validTableId(m.state.tableId)) &&
+                          (m.state.scratches === undefined ||
+                            (Array.isArray(m.state.scratches) && m.state.scratches.length === 2 &&
+                             m.state.scratches.every(n => Number.isInteger(n) && n >= 0 && n < 1000)));
     case 'shot':   return isNum(m.angle, -Math.PI * 2, Math.PI * 2) && isNum(m.power, 0, 100) && validSpin(m) &&
-                          isNum(m.cueX, TABLE.left, TABLE.right) && isNum(m.cueY, TABLE.top, TABLE.bottom);
+                          isNum(m.cueX, TABLE.left, TABLE.right) && isNum(m.cueY, TABLE.top, TABLE.bottom) &&
+                          (m.tableId === undefined || validTableId(m.tableId));
     default: return false;
   }
 }
@@ -318,7 +368,9 @@ function serializeState(s) {
   return {
     balls: s.balls.map(b => ({ id: b.id, x: Math.round(b.x * 10) / 10, y: Math.round(b.y * 10) / 10, active: b.active })),
     turn: s.turn, groups: s.groups, phase: s.phase, isBreak: s.isBreak,
-    breakPlacement: s.breakPlacement, winner: s.winner, message: s.message, names: s.names
+    breakPlacement: s.breakPlacement, winner: s.winner, message: s.message, names: s.names,
+    tableId: validTableId(s.tableId) ? s.tableId : 'crimson',
+    scratches: Array.isArray(s.scratches) ? [s.scratches[0] | 0, s.scratches[1] | 0] : [0, 0]
   };
 }
 function applySerializedState(s, data) {
@@ -332,12 +384,17 @@ function applySerializedState(s, data) {
   s.winner = (data.winner === 0 || data.winner === 1) ? data.winner : null;
   s.message = typeof data.message === 'string' ? data.message.slice(0, 200) : '';
   if (Array.isArray(data.names)) s.names = data.names.map(n => String(n).slice(0, 16));
+  if (validTableId(data.tableId)) s.tableId = data.tableId;
+  if (Array.isArray(data.scratches) && data.scratches.length === 2)
+    s.scratches = data.scratches.map(n => clamp(n | 0, 0, 999));
 }
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { TABLE, BALL_R, POCKETS, groupOf, createRack, createGameState,
     stepPhysics, shoot, evaluateShot, ballsMoving, validCueSpot, remainingOf,
-    validateMessage, serializeState, applySerializedState };
+    validateMessage, serializeState, applySerializedState,
+    TABLE_THEMES, TABLE_IDS, validTableId, themeById,
+    DIFFICULTY, validDifficulty, aiParamsFor };
 }
 
 // ================= Browser app =================
@@ -355,7 +412,39 @@ if (typeof document !== 'undefined') {
         if (saved && Number.isInteger(saved.wins) && Number.isInteger(saved.games)) lifetime = saved; } catch (e) {}
   function saveLifetime() { try { localStorage.setItem('8ballred', JSON.stringify(lifetime)); } catch (e) {} }
   function syncMenuStats() { $('menuWins').textContent = lifetime.wins; $('menuGames').textContent = lifetime.games; }
-  let mode = 'online';          // local | ai | online (menu default)
+  let mode = 'ai';              // local | ai | online (menu default: vs computer)
+  let difficulty = 'normal';
+  let selectedTableId = 'crimson';
+  // persisted menu choices (table + difficulty) on this phone only
+  try {
+    const savedSettings = JSON.parse(localStorage.getItem('8ballred-settings') || 'null');
+    if (savedSettings) {
+      if (validTableId(savedSettings.tableId)) selectedTableId = savedSettings.tableId;
+      if (validDifficulty(savedSettings.difficulty)) difficulty = savedSettings.difficulty;
+    }
+  } catch (e) {}
+  function saveSettings() {
+    try { localStorage.setItem('8ballred-settings',
+      JSON.stringify({ tableId: selectedTableId, difficulty })); } catch (e) {}
+  }
+  const currentTheme = () => themeById(state.tableId);
+  function syncTablePicker() {
+    document.querySelectorAll('.table-btn').forEach((b) => {
+      const on = b.dataset.table === selectedTableId;
+      b.classList.toggle('selected', on);
+      b.setAttribute('aria-checked', String(on));
+    });
+  }
+  function syncDifficultyUI() {
+    document.querySelectorAll('.diff-btn').forEach((b) => {
+      const on = b.dataset.difficulty === difficulty;
+      b.classList.toggle('selected', on);
+      b.setAttribute('aria-checked', String(on));
+    });
+  }
+  function applyThemeAccent() {
+    try { document.documentElement.style.setProperty('--accent', currentTheme().accent); } catch (e) {}
+  }
   let onlineRole = null;        // 'host' | 'guest' | null
   let peer = null, conn = null, onlineConnected = false;
   let aiTimer = null, lastAimSent = 0, guestAim = null, guestShotSent = false;
@@ -408,7 +497,7 @@ if (typeof document !== 'undefined') {
     const names = [$('name0').value.trim() || 'Player 1',
                    mode === 'ai' ? ($('name1').value.trim() || 'Computer') : ($('name1').value.trim() || 'Player 2')];
     if (mode === 'online' && onlineRole === 'guest') names.reverse();
-    state = createGameState(names);
+    state = createGameState(names, selectedTableId);
     if (!keepScores) scores = [0, 0];
     guestAim = null; spin = { x: 0, y: 0 }; effects = []; striking = null;
     syncSpinUI(); syncPowerUI();
@@ -446,6 +535,7 @@ if (typeof document !== 'undefined') {
           (remainingOf(state, p).length === 0 ? ' — on the 8-ball!' : ` — ${remainingOf(state, p).length} left`)
         : 'Open table';
       $('remaining' + p).innerHTML = miniBalls(p);
+      $('scratch' + p).textContent = 'Scratches: ' + ((state.scratches && state.scratches[p]) || 0);
     }
     const banner = $('banner');
     if (state.phase === 'gameOver') banner.textContent = `🏆 ${state.names[state.winner]} wins the game! Tap Rematch.`;
@@ -455,6 +545,8 @@ if (typeof document !== 'undefined') {
     else banner.textContent = `${state.names[state.turn]} to shoot${state.isBreak ? ' — break!' : ''}` +
       (mode === 'online' && !myTurnOnline() ? ' (waiting for friend…)' : '');
     $('message').textContent = state.message || '';
+    $('tableName').textContent = '🏙️ ' + currentTheme().name;
+    applyThemeAccent();
     $('powerValue').textContent = Math.round(power) + '%';
     $('shootBtn').disabled = !(state.phase === 'aim' && humanTurn() && !guestShotSent && !striking);
     // win overlay + foul toast
@@ -465,13 +557,17 @@ if (typeof document !== 'undefined') {
       $('winSub').textContent = state.message || '';
     }
     if (state.message && state.message !== lastToastMsg &&
-        /foul|scratch/i.test(state.message) && state.phase !== 'gameOver') {
+        /foul|scratch/i.test(state.message)) {
       lastToastMsg = state.message;
       const toast = $('toast');
-      toast.textContent = '⚠️ ' + state.message;
+      const isScratch = /scratch/i.test(state.message);
+      toast.textContent = isScratch ? '💥 SCRATCH! Ball in hand for ' +
+        state.names[state.phase === 'gameOver' ? state.winner : state.turn]
+        : '⚠️ ' + state.message;
+      toast.classList.toggle('scratch', isScratch);
       toast.classList.remove('hidden');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => toast.classList.add('hidden'), 2600);
+      toastTimer = setTimeout(() => toast.classList.add('hidden'), isScratch ? 3400 : 2600);
     }
     const key = state.turn + '|' + state.phase + '|' + (state.isBreak ? 'b' : '');
     if (key !== turnKey) { turnKey = key; turnStartedAt = Date.now(); }
@@ -545,10 +641,11 @@ if (typeof document !== 'undefined') {
   function draw() {
     const scale = canvas.width / TABLE.w;
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
-    // dark stained rails with grain + gold pinstripe (original 8 Ball Red look)
+    // city-table rails with grain + accent pinstripe (original 8 Ball Red look)
+    const theme = currentTheme();
     const wood = ctx.createLinearGradient(0, 0, TABLE.w, TABLE.h);
-    wood.addColorStop(0, '#3a1408'); wood.addColorStop(0.35, '#1c0703');
-    wood.addColorStop(0.65, '#46200c'); wood.addColorStop(1, '#170502');
+    wood.addColorStop(0, theme.rail[0]); wood.addColorStop(0.35, theme.rail[1]);
+    wood.addColorStop(0.65, theme.rail[2]); wood.addColorStop(1, theme.rail[3]);
     ctx.fillStyle = wood;
     ctx.beginPath(); ctx.roundRect(0, 0, TABLE.w, TABLE.h, 38); ctx.fill();
     ctx.save();
@@ -564,11 +661,12 @@ if (typeof document !== 'undefined') {
     sheen.addColorStop(1, 'rgba(0,0,0,.35)');
     ctx.fillStyle = sheen; ctx.fillRect(0, 0, TABLE.w, TABLE.h);
     ctx.restore();
-    ctx.strokeStyle = 'rgba(242,183,5,.75)'; ctx.lineWidth = 3;
+    ctx.strokeStyle = theme.accent; ctx.globalAlpha = 0.8; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.roundRect(7, 7, TABLE.w - 14, TABLE.h - 14, 32); ctx.stroke();
-    // crimson felt with vignette + centre emblem
+    ctx.globalAlpha = 1;
+    // city felt with vignette + centre emblem
     const felt = ctx.createRadialGradient(TABLE.cx, TABLE.cy, 60, TABLE.cx, TABLE.cy, 640);
-    felt.addColorStop(0, '#a30f2c'); felt.addColorStop(0.55, '#7d0a22'); felt.addColorStop(1, '#4d0514');
+    felt.addColorStop(0, theme.felt[0]); felt.addColorStop(0.55, theme.felt[1]); felt.addColorStop(1, theme.felt[2]);
     ctx.fillStyle = felt;
     ctx.beginPath(); ctx.roundRect(TABLE.left - 26, TABLE.top - 26,
       TABLE.right - TABLE.left + 52, TABLE.bottom - TABLE.top + 52, 22); ctx.fill();
@@ -580,10 +678,14 @@ if (typeof document !== 'undefined') {
       ctx.beginPath(); ctx.moveTo(x, TABLE.top - 26); ctx.lineTo(x + 14, TABLE.bottom + 26); ctx.stroke();
     }
     ctx.beginPath(); ctx.arc(TABLE.cx, TABLE.cy, 86, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(255,217,122,.20)'; ctx.lineWidth = 3; ctx.stroke();
-    ctx.fillStyle = 'rgba(255,217,122,.16)';
-    ctx.font = '900 64px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('8', TABLE.cx, TABLE.cy + 3);
+    ctx.strokeStyle = theme.accent; ctx.globalAlpha = 0.28; ctx.lineWidth = 3; ctx.stroke();
+    ctx.fillStyle = theme.accent; ctx.globalAlpha = 0.22;
+    ctx.font = '900 ' + (theme.emblem.length > 2 ? 40 : theme.emblem.length > 1 ? 52 : 64) + 'px system-ui';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(theme.emblem, TABLE.cx, TABLE.cy - 8);
+    ctx.globalAlpha = 0.30; ctx.font = '800 17px system-ui';
+    ctx.fillText(theme.name.toUpperCase(), TABLE.cx, TABLE.cy + 42);
+    ctx.globalAlpha = 1;
     const vig = ctx.createRadialGradient(TABLE.cx, TABLE.cy, 240, TABLE.cx, TABLE.cy, 640);
     vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(0,0,0,.42)');
     ctx.fillStyle = vig; ctx.fillRect(0, 0, TABLE.w, TABLE.h);
@@ -592,7 +694,7 @@ if (typeof document !== 'undefined') {
     ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 5;
     ctx.beginPath(); ctx.roundRect(TABLE.left - 24, TABLE.top - 24,
       TABLE.right - TABLE.left + 48, TABLE.bottom - TABLE.top + 48, 20); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,120,140,.35)'; ctx.lineWidth = 2;
+    ctx.strokeStyle = theme.glow; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.roundRect(TABLE.left - 20, TABLE.top - 20,
       TABLE.right - TABLE.left + 40, TABLE.bottom - TABLE.top + 40, 18); ctx.stroke();
     // head string + spots
@@ -603,7 +705,7 @@ if (typeof document !== 'undefined') {
       ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
     }
     // diamonds
-    ctx.fillStyle = '#f2b705';
+    ctx.fillStyle = theme.diamond;
     for (let i = 1; i < 8; i++) {
       if (i === 4) continue;
       const x = TABLE.left + (TABLE.right - TABLE.left) * i / 8;
@@ -621,7 +723,7 @@ if (typeof document !== 'undefined') {
     for (const p of POCKETS) {
       ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 9, 0, Math.PI * 2);
       ctx.fillStyle = '#12060a'; ctx.fill();
-      ctx.strokeStyle = 'rgba(242,183,5,.8)'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.strokeStyle = theme.accent; ctx.globalAlpha = 0.85; ctx.lineWidth = 3; ctx.stroke(); ctx.globalAlpha = 1;
       const pg = ctx.createRadialGradient(p.x - 4, p.y - 5, 2, p.x, p.y, p.r + 4);
       pg.addColorStop(0, '#2a2a2e'); pg.addColorStop(0.45, '#050505'); pg.addColorStop(1, '#000');
       ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 4, 0, Math.PI * 2); ctx.fillStyle = pg; ctx.fill();
@@ -761,7 +863,7 @@ if (typeof document !== 'undefined') {
     const useSpin = sp || spin;
     if (mode === 'online' && onlineRole === 'host' && onlineConnected) {
       const cue = cueBall(state);
-      send({ type: 'shot', angle, power: pow, spinX: useSpin.x, spinY: useSpin.y, cueX: cue.x, cueY: cue.y });
+      send({ type: 'shot', angle, power: pow, spinX: useSpin.x, spinY: useSpin.y, cueX: cue.x, cueY: cue.y, tableId: state.tableId });
     }
     striking = { start: performance.now() };
     updateUI();
@@ -959,6 +1061,7 @@ if (typeof document !== 'undefined') {
     return true;
   }
   function aiChooseShot() {
+    const ai = aiParamsFor(difficulty);
     const cue = cueBall(state);
     const me = 1;
     let targets;
@@ -977,7 +1080,7 @@ if (typeof document !== 'undefined') {
         const cut = Math.abs(Math.atan2(ghost.y - cue.y, ghost.x - cue.x) -
                              Math.atan2(p.y - t.y, p.x - t.x));
         const cutNorm = Math.min(cut, Math.PI * 2 - cut);
-        if (cutNorm > 1.25) continue; // too thin
+        if (cutNorm > ai.cutLimit) continue; // too thin for this difficulty
         if (!pathClear(cue, ghost, [0, t.id])) continue;
         if (!pathClear(t, p, [0, t.id])) continue;
         const score = cueDist + ballDist * 1.2 + cutNorm * 320;
@@ -991,7 +1094,8 @@ if (typeof document !== 'undefined') {
       best = { angle: Math.atan2(t.y - cue.y, t.x - cue.x), power: 42 };
     }
     if (!best) best = { angle: 0, power: 50 };
-    best.angle += (Math.random() + Math.random() - 1) * 0.022; // human-like error
+    best.angle += (Math.random() + Math.random() - 1) * ai.error; // difficulty aim error
+    best.power = clamp(best.power + (Math.random() * 2 - 1) * ai.powerJitter, 18, 96);
     if (state.isBreak) { best.angle = Math.atan2(TABLE.cy - cue.y, 712 - cue.x) + (Math.random() - 0.5) * 0.03; best.power = 92; }
     return best;
   }
@@ -1058,7 +1162,7 @@ if (typeof document !== 'undefined') {
       if (msg.type === 'hello') {
         state.names[1] = msg.name.slice(0, 16) || 'Friend';
         $('name1').value = state.names[1];
-        send({ type: 'welcome', name: state.names[0] });
+        send({ type: 'welcome', name: state.names[0], tableId: state.tableId });
         broadcastState(); updateUI();
       } else if (state.turn !== 1) {
         return; // guest intents only on guest's turn
@@ -1078,9 +1182,11 @@ if (typeof document !== 'undefined') {
     } else if (onlineRole === 'guest') {
       if (msg.type === 'welcome') {
         state.names[0] = msg.name.slice(0, 16) || 'Host';
+        if (validTableId(msg.tableId)) { state.tableId = msg.tableId; selectedTableId = msg.tableId; syncTablePicker(); }
         setOnlineStatus('Connected to host. Host breaks first.');
       } else if (msg.type === 'shot' && state.phase !== 'moving') {
         guestShotSent = false;
+        if (validTableId(msg.tableId)) state.tableId = msg.tableId;
         const cue = cueBall(state); cue.x = msg.cueX; cue.y = msg.cueY; cue.active = true;
         aimAngle = msg.angle; power = msg.power; spin = spinFromMsg(msg);
         syncPowerUI(); syncSpinUI();
@@ -1095,6 +1201,7 @@ if (typeof document !== 'undefined') {
         guestShotSent = false;
         const wasOver = state.phase === 'gameOver';
         applySerializedState(state, msg.state);
+        if (validTableId(state.tableId)) { selectedTableId = state.tableId; syncTablePicker(); }
         if (Array.isArray(msg.scores) && msg.scores.length === 2 &&
             msg.scores.every(n => Number.isInteger(n) && n >= 0 && n < 10000)) scores = msg.scores;
         if (state.phase === 'aim') resetAimToRack();
@@ -1153,6 +1260,50 @@ if (typeof document !== 'undefined') {
         : 'Online connection failed (broker/network). Local modes still work; a backend server is the reliable next step.');
     });
   });
+
+  // menu: city table picker + difficulty (persisted)
+  document.querySelectorAll('.table-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!validTableId(btn.dataset.table)) return;
+      selectedTableId = btn.dataset.table;
+      state.tableId = selectedTableId;
+      saveSettings(); syncTablePicker(); updateUI();
+    });
+  });
+  document.querySelectorAll('.diff-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!validDifficulty(btn.dataset.difficulty)) return;
+      difficulty = btn.dataset.difficulty;
+      saveSettings(); syncDifficultyUI();
+    });
+  });
+  syncTablePicker(); syncDifficultyUI();
+
+  // installable PWA: install prompt when the browser offers it
+  let deferredInstall = null;
+  window.addEventListener('beforeinstallprompt', (ev) => {
+    ev.preventDefault();
+    deferredInstall = ev;
+    $('installBtn').classList.remove('hidden');
+    $('installHint').textContent = 'Install it like an app — no Play Store needed.';
+  });
+  $('installBtn').addEventListener('click', async () => {
+    if (!deferredInstall) return;
+    deferredInstall.prompt();
+    try { await deferredInstall.userChoice; } catch (e) {}
+    deferredInstall = null;
+    $('installBtn').classList.add('hidden');
+  });
+  window.addEventListener('appinstalled', () => {
+    $('installBtn').classList.add('hidden');
+    $('installHint').textContent = '✅ Installed! Open 8 Ball Red from your home screen.';
+  });
+  // service worker (versioned cache; guarded so file:// and old browsers never crash)
+  if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js?v=3').catch(() => { /* offline cache is optional */ });
+    });
+  }
 
   // ----- init -----
   syncMenuStats(); syncPowerUI(); syncSpinUI();
