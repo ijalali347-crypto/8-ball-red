@@ -25,10 +25,10 @@ body{font-family:system-ui,-apple-system,Roboto,sans-serif;background:radial-gra
 .mode-btn{display:block;width:100%;text-align:left;padding:13px 16px;border-radius:16px;color:#f7ead9;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.16);font-family:inherit}
 .mode-btn.selected{border-color:#ffd97a;background:rgba(217,4,41,.45)}
 .play-btn{width:100%;padding:17px;font-size:26px;font-weight:900;color:#fff;border:none;border-radius:18px;background:linear-gradient(180deg,#ff4d63,#d90429 55%,#9c001e)}
-.game-screen{max-width:1080px;margin:0 auto;padding:10px}
-canvas#table{display:block;width:100%;aspect-ratio:1000/560;touch-action:none}
+.game-screen{position:fixed;inset:0;width:100dvw;height:100dvh;overflow:hidden;background:#0d0205}
+canvas#table{display:block;width:100%;height:100%;touch-action:none}
 </style>
-<link rel="stylesheet" href="styles.css?v=3">
+<link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body>
 
@@ -126,6 +126,49 @@ canvas#table{display:block;width:100%;aspect-ratio:1000/560;touch-action:none}
       </div>
     </div>
 
+
+    <div class="menu-section">
+      <div class="section-title">🎱 Choose your cue <span class="section-note">all unlocked · looks only, fair play</span></div>
+      <div class="cue-grid" role="radiogroup" aria-label="Choose cue">
+        <button class="cue-btn selected" type="button" data-cue="crimson-classic" role="radio" aria-checked="true" style="--shaft1:#f0d2a0;--shaft2:#c08b4e;--wrap:#2b0a12;--stripe:#d90429;--ring:#f2b705">
+          <span class="cue-preview" aria-hidden="true"><span class="cue-stick"></span></span>
+          <span class="cue-name">Crimson Classic</span>
+          <span class="cue-desc">Red wrap · gold ring</span>
+        </button>
+        <button class="cue-btn" type="button" data-cue="dubai-gold" role="radio" aria-checked="false" style="--shaft1:#f7e3b0;--shaft2:#d9a84e;--wrap:#8a5a00;--stripe:#1c1206;--ring:#fff0bd">
+          <span class="cue-preview" aria-hidden="true"><span class="cue-stick"></span></span>
+          <span class="cue-name">Dubai Gold</span>
+          <span class="cue-desc">Gold wrap · black diamonds</span>
+        </button>
+        <button class="cue-btn" type="button" data-cue="marina-teal" role="radio" aria-checked="false" style="--shaft1:#e8dcc0;--shaft2:#b89a68;--wrap:#07333a;--stripe:#14b8a6;--ring:#d7dde3">
+          <span class="cue-preview" aria-hidden="true"><span class="cue-stick"></span></span>
+          <span class="cue-name">Marina Teal</span>
+          <span class="cue-desc">Teal wrap · silver ring</span>
+        </button>
+        <button class="cue-btn" type="button" data-cue="desert-sand" role="radio" aria-checked="false" style="--shaft1:#f3dfba;--shaft2:#cfa06a;--wrap:#6b4a26;--stripe:#e8cf9a;--ring:#b57e4e">
+          <span class="cue-preview" aria-hidden="true"><span class="cue-stick"></span></span>
+          <span class="cue-name">Desert Sand</span>
+          <span class="cue-desc">Sand wrap · bronze ring</span>
+        </button>
+        <button class="cue-btn" type="button" data-cue="midnight-carbon" role="radio" aria-checked="false" style="--shaft1:#4a5058;--shaft2:#171b20;--wrap:#0b0d10;--stripe:#3d454f;--ring:#d90429">
+          <span class="cue-preview" aria-hidden="true"><span class="cue-stick"></span></span>
+          <span class="cue-name">Midnight Carbon</span>
+          <span class="cue-desc">Black carbon · red ring</span>
+        </button>
+        <button class="cue-btn" type="button" data-cue="royal-emerald" role="radio" aria-checked="false" style="--shaft1:#eed9ae;--shaft2:#bd9257;--wrap:#063d2a;--stripe:#10b981;--ring:#f2b705">
+          <span class="cue-preview" aria-hidden="true"><span class="cue-stick"></span></span>
+          <span class="cue-name">Royal Emerald</span>
+          <span class="cue-desc">Emerald wrap · gold ring</span>
+        </button>
+        <button class="cue-btn" type="button" data-cue="pearl-white" role="radio" aria-checked="false" style="--shaft1:#faf3e6;--shaft2:#d8c6a8;--wrap:#e9e2d4;--stripe:#e0112e;--ring:#c98a9a">
+          <span class="cue-preview" aria-hidden="true"><span class="cue-stick"></span></span>
+          <span class="cue-name">Pearl White</span>
+          <span class="cue-desc">Pearl wrap · rose ring</span>
+        </button>
+      </div>
+      <p class="cue-note">Cues are cosmetic only — every cue aims and shoots exactly the same.</p>
+    </div>
+
     <button id="playBtn" class="play-btn" type="button">▶&nbsp; PLAY</button>
 
     <button id="autoMatchBtn" class="auto-match-btn" type="button" disabled aria-disabled="true">
@@ -140,7 +183,9 @@ canvas#table{display:block;width:100%;aspect-ratio:1000/560;touch-action:none}
     <summary>❓ How to play</summary>
     <ul>
       <li><strong>Drag on the table</strong> to aim — the dashed line shows where the cue ball goes.</li>
-      <li>Use <strong>◀ ▶</strong> for fine aim, drag the <strong>red power bar</strong> up or down, then tap <strong>SHOOT</strong>.</li>
+      <li><strong>Rotate your phone:</strong> tapping PLAY goes full-screen landscape — the whole screen is the table. If your browser blocks full-screen, turn the phone sideways yourself.</li>
+      <li>Use the <strong>aiming wheel</strong> on the right for fine aim (drag around it), drag the <strong>red power bar</strong> up or down, then tap <strong>SHOOT</strong>.</li>
+      <li>Pick your <strong>cue design</strong> on the menu or in pause (⏸) — looks only, every cue plays fair and equal.</li>
       <li>Tap the <strong>spin ball</strong> to add english: top = follow through, bottom = draw back, sides = cushion spin.</li>
       <li>First ball pocketed after the break decides solids (1–7) or stripes (9–15). Clear your group, then pocket the 8-ball to win.</li>
       <li><strong>Scratch:</strong> pocketing the cue ball is a scratch. You lose your turn and your opponent gets <strong>ball in hand</strong> — drag the cue ball to a free spot, then tap Place. Scratching while pocketing the 8-ball loses the game.</li>
@@ -153,8 +198,25 @@ canvas#table{display:block;width:100%;aspect-ratio:1000/560;touch-action:none}
   <footer class="menu-foot">An original friendly pool game. No coins, no real money — just bragging rights.</footer>
 </section>
 
-<!-- ============ GAME ============ -->
+<!-- ============ GAME (full-screen landscape) ============ -->
 <section id="gameScreen" class="game-screen hidden">
+  <div class="table-wrap">
+    <canvas id="table" aria-label="Pool table. Drag on the table to aim, use the aiming wheel for fine aim, set power and spin, then press Shoot."></canvas>
+    <div id="toast" class="toast hidden" role="alert"></div>
+    <div id="winOverlay" class="win-overlay hidden">
+      <div class="win-card">
+        <div class="win-trophy">🏆</div>
+        <div class="win-title" id="winTitle">Winner!</div>
+        <div class="win-sub" id="winSub"></div>
+        <div class="win-actions">
+          <button id="winRematchBtn" class="action-btn gold" type="button">↻ Rematch</button>
+          <button id="winMenuBtn" class="action-btn" type="button">🏠 Menu</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- compact HUD overlays -->
   <header class="hud" aria-label="Scoreboard">
     <div class="player-card" id="card0">
       <div class="avatar" id="avatar0">P1</div>
@@ -166,7 +228,10 @@ canvas#table{display:block;width:100%;aspect-ratio:1000/560;touch-action:none}
       </div>
       <div class="turn-timer"><div class="turn-timer-fill" id="timer0"></div></div>
     </div>
-    <div class="vs-badge">VS</div>
+    <div class="hud-centre">
+      <div class="vs-badge">VS</div>
+      <div id="tableName" class="table-name-banner">🏙️ Crimson Classic</div>
+    </div>
     <div class="player-card" id="card1">
       <div class="avatar" id="avatar1">P2</div>
       <div class="player-info">
@@ -178,61 +243,59 @@ canvas#table{display:block;width:100%;aspect-ratio:1000/560;touch-action:none}
       <div class="turn-timer"><div class="turn-timer-fill" id="timer1"></div></div>
     </div>
   </header>
+  <div class="banner-wrap">
+    <div id="banner" class="banner" role="status" aria-live="polite">Player 1 to break</div>
+    <div id="message" class="message" role="status" aria-live="polite"></div>
+  </div>
 
-  <div id="tableName" class="table-name-banner">🏙️ Crimson Classic</div>
-  <div id="banner" class="banner" role="status" aria-live="polite">Player 1 to break</div>
-  <div id="message" class="message" role="status" aria-live="polite"></div>
+  <div class="top-buttons">
+    <button id="onlineBtn" class="icon-btn hidden" type="button" aria-label="Online room panel">🌐</button>
+    <button id="gameMuteBtn" class="icon-btn" type="button" aria-pressed="false" aria-label="Toggle sound">🔊</button>
+    <button id="pauseBtn" class="icon-btn" type="button" aria-label="Pause menu">⏸</button>
+  </div>
 
-  <main class="play-area">
-    <div class="table-wrap">
-      <canvas id="table" aria-label="Pool table. Drag on the table to aim, set power and spin, then press Shoot."></canvas>
-      <div id="toast" class="toast hidden" role="alert"></div>
-      <div id="winOverlay" class="win-overlay hidden">
-        <div class="win-card">
-          <div class="win-trophy">🏆</div>
-          <div class="win-title" id="winTitle">Winner!</div>
-          <div class="win-sub" id="winSub"></div>
-          <div class="win-actions">
-            <button id="winRematchBtn" class="action-btn gold" type="button">↻ Rematch</button>
-            <button id="winMenuBtn" class="action-btn" type="button">🏠 Menu</button>
-          </div>
-        </div>
+  <!-- right-side controls: aiming wheel + power -->
+  <aside class="side-controls" aria-label="Shot controls">
+    <div class="wheel-wrap">
+      <span class="ctl-label">AIM</span>
+      <div id="aimWheel" class="aim-wheel" role="slider" aria-label="Aiming wheel. Drag around the wheel for fine aim." aria-disabled="false" tabindex="0">
+        <div class="wheel-ticks" aria-hidden="true"></div>
+        <div class="wheel-indicator" aria-hidden="true"></div>
+        <div class="wheel-hub" aria-hidden="true">🎯</div>
+      </div>
+      <div class="fine-aim">
+        <button id="aimLeft" class="ctl-btn" type="button" aria-label="Fine aim left">◀</button>
+        <button id="aimRight" class="ctl-btn" type="button" aria-label="Fine aim right">▶</button>
       </div>
     </div>
-
-    <aside class="side-controls" aria-label="Shot controls">
-      <div class="power-wrap">
-        <span class="ctl-label">POWER</span>
-        <div id="powerBar" class="power-bar" role="slider" aria-label="Shot power" aria-valuemin="5" aria-valuemax="100" aria-valuenow="55" tabindex="0">
-          <div id="powerFill" class="power-fill"></div>
-          <div id="powerKnob" class="power-knob"></div>
-        </div>
-        <strong id="powerValue">55%</strong>
+    <div class="power-wrap">
+      <span class="ctl-label">POWER</span>
+      <div id="powerBar" class="power-bar" role="slider" aria-label="Shot power" aria-valuemin="5" aria-valuemax="100" aria-valuenow="55" tabindex="0">
+        <div id="powerFill" class="power-fill"></div>
+        <div id="powerKnob" class="power-knob"></div>
       </div>
-      <div class="spin-wrap">
-        <span class="ctl-label">SPIN</span>
-        <span class="spin-caption">Follow ↑ · Draw ↓<br>Left ← · Right →</span>
-        <div id="spinBall" class="spin-ball" role="slider" aria-label="Cue ball spin. Drag the dot: top follow, bottom draw, sides english." tabindex="0">
-          <div class="spin-cross-h"></div><div class="spin-cross-v"></div>
-          <div id="spinDot" class="spin-dot"></div>
-        </div>
-        <button id="spinReset" class="mini-btn" type="button">Centre</button>
-      </div>
-    </aside>
-  </main>
-
-  <section class="controls" aria-label="Aim and shoot">
-    <button id="homeBtn" class="ctl-btn" type="button" aria-label="Back to menu">🏠</button>
-    <div class="fine-aim">
-      <button id="aimLeft" class="ctl-btn big" type="button" aria-label="Fine aim left">◀</button>
-      <span>Fine aim</span>
-      <button id="aimRight" class="ctl-btn big" type="button" aria-label="Fine aim right">▶</button>
+      <strong id="powerValue">55%</strong>
     </div>
+  </aside>
+
+  <!-- bottom-left spin, bottom-right shoot -->
+  <div class="spin-wrap">
+    <span class="ctl-label">SPIN</span>
+    <span class="spin-caption">Follow ↑ · Draw ↓<br>Left ← · Right →</span>
+    <div id="spinBall" class="spin-ball" role="slider" aria-label="Cue ball spin. Drag the dot: top follow, bottom draw, sides english." tabindex="0">
+      <div class="spin-cross-h"></div><div class="spin-cross-v"></div>
+      <div id="spinDot" class="spin-dot"></div>
+    </div>
+    <button id="spinReset" class="mini-btn" type="button">Centre</button>
+  </div>
+  <div class="shoot-wrap">
     <button id="placeBtn" class="place-btn hidden" type="button">✓ Place ball here</button>
     <button id="shootBtn" class="shoot-btn" type="button">SHOOT</button>
-  </section>
+  </div>
 
+  <!-- online sheet -->
   <section class="panel online hidden" id="onlinePanel">
+    <button id="closeOnlineBtn" class="icon-btn sheet-close" type="button" aria-label="Close online panel">✕</button>
     <h2>🌐 Online vs Friend <span class="beta">BETA</span></h2>
     <p>Direct phone-to-phone play with a room code. Create a room and share the code, or join your friend's room. Some Wi-Fi/mobile networks block direct connections — if it fails, the other modes still work.</p>
     <div class="online-actions">
@@ -245,25 +308,87 @@ canvas#table{display:block;width:100%;aspect-ratio:1000/560;touch-action:none}
     <div id="onlineStatus" class="online-status" role="status" aria-live="polite">Not connected.</div>
   </section>
 
-  <section class="panel actions-panel">
+  <!-- pause overlay: cue rack, game actions, rules -->
+  <div id="pauseOverlay" class="pause-overlay hidden">
+    <div class="pause-card">
+      <h2>⏸ Paused</h2>
+      <div class="section-title">🎱 Your cue <span class="section-note">looks only · fair play</span></div>
+      <div class="cue-grid compact" role="radiogroup" aria-label="Choose cue">
+        <button class="cue-btn selected" type="button" data-cue="crimson-classic" role="radio" aria-checked="true" style="--shaft1:#f0d2a0;--shaft2:#c08b4e;--wrap:#2b0a12;--stripe:#d90429;--ring:#f2b705">
+          <span class="cue-preview" aria-hidden="true"><span class="cue-stick"></span></span>
+          <span class="cue-name">Crimson Classic</span>
+          <span class="cue-desc">Red wrap · gold ring</span>
+        </button>
+        <button class="cue-btn" type="button" data-cue="dubai-gold" role="radio" aria-checked="false" style="--shaft1:#f7e3b0;--shaft2:#d9a84e;--wrap:#8a5a00;--stripe:#1c1206;--ring:#fff0bd">
+          <span class="cue-preview" aria-hidden="true"><span class="cue-stick"></span></span>
+          <span class="cue-name">Dubai Gold</span>
+          <span class="cue-desc">Gold wrap · black diamonds</span>
+        </button>
+        <button class="cue-btn" type="button" data-cue="marina-teal" role="radio" aria-checked="false" style="--shaft1:#e8dcc0;--shaft2:#b89a68;--wrap:#07333a;--stripe:#14b8a6;--ring:#d7dde3">
+          <span class="cue-preview" aria-hidden="true"><span class="cue-stick"></span></span>
+          <span class="cue-name">Marina Teal</span>
+          <span class="cue-desc">Teal wrap · silver ring</span>
+        </button>
+        <button class="cue-btn" type="button" data-cue="desert-sand" role="radio" aria-checked="false" style="--shaft1:#f3dfba;--shaft2:#cfa06a;--wrap:#6b4a26;--stripe:#e8cf9a;--ring:#b57e4e">
+          <span class="cue-preview" aria-hidden="true"><span class="cue-stick"></span></span>
+          <span class="cue-name">Desert Sand</span>
+          <span class="cue-desc">Sand wrap · bronze ring</span>
+        </button>
+        <button class="cue-btn" type="button" data-cue="midnight-carbon" role="radio" aria-checked="false" style="--shaft1:#4a5058;--shaft2:#171b20;--wrap:#0b0d10;--stripe:#3d454f;--ring:#d90429">
+          <span class="cue-preview" aria-hidden="true"><span class="cue-stick"></span></span>
+          <span class="cue-name">Midnight Carbon</span>
+          <span class="cue-desc">Black carbon · red ring</span>
+        </button>
+        <button class="cue-btn" type="button" data-cue="royal-emerald" role="radio" aria-checked="false" style="--shaft1:#eed9ae;--shaft2:#bd9257;--wrap:#063d2a;--stripe:#10b981;--ring:#f2b705">
+          <span class="cue-preview" aria-hidden="true"><span class="cue-stick"></span></span>
+          <span class="cue-name">Royal Emerald</span>
+          <span class="cue-desc">Emerald wrap · gold ring</span>
+        </button>
+        <button class="cue-btn" type="button" data-cue="pearl-white" role="radio" aria-checked="false" style="--shaft1:#faf3e6;--shaft2:#d8c6a8;--wrap:#e9e2d4;--stripe:#e0112e;--ring:#c98a9a">
+          <span class="cue-preview" aria-hidden="true"><span class="cue-stick"></span></span>
+          <span class="cue-name">Pearl White</span>
+          <span class="cue-desc">Pearl wrap · rose ring</span>
+        </button>
+      </div>
+      <div class="pause-actions">
+        <button id="resumeBtn" class="action-btn gold" type="button">▶ Resume</button>
+        <button id="pauseRematchBtn" class="action-btn" type="button">🏆 Rematch</button>
+        <button id="pauseNewBtn" class="action-btn" type="button">↻ New game</button>
+        <button id="pauseMenuBtn" class="action-btn" type="button">🏠 Menu</button>
+      </div>
+      <details class="howto game-rules">
+        <summary>❓ Rules (simplified)</summary>
+        <ul>
+          <li>The table is <strong>open</strong> after the break. The first ball legally pocketed after the break decides solids (1–7) and stripes (9–15).</li>
+          <li>Pocket your own ball legally and you shoot again.</li>
+          <li><strong>Scratch system:</strong> pocket the cue ball and it's a scratch — banner, scratch counter up, turn passes, opponent gets ball in hand anywhere. Scratch on the 8-ball = you lose.</li>
+          <li><strong>Other fouls:</strong> hitting no ball, or hitting the wrong group first. Same ball-in-hand penalty.</li>
+          <li>Clear your group, then pocket the 8-ball to win. Pocketing the 8 early, or scratching while pocketing it, loses. An 8-ball on the break is re-spotted.</li>
+          <li>Spin is simplified: follow/draw after contact; side spin kicks off cushions. No rail-after-contact or called-pocket rules.</li>
+        </ul>
+      </details>
+    </div>
+  </div>
+
+  <!-- portrait prompt -->
+  <div id="rotateOverlay" class="rotate-overlay hidden">
+    <div class="rotate-card">
+      <div class="rotate-icon" aria-hidden="true">📱</div>
+      <h2>Rotate your phone</h2>
+      <p>8 Ball Red plays full-screen in landscape — the whole screen is the table.</p>
+      <button id="rotateBtn" class="action-btn gold" type="button">⛶ Full-screen landscape</button>
+      <button id="homeBtn" class="action-btn" type="button">🏠 Back to menu</button>
+    </div>
+  </div>
+
+  <!-- kept for game actions wiring -->
+  <section class="panel actions-panel hidden" aria-hidden="true">
     <button id="newGameBtn" class="action-btn" type="button">↻ New game</button>
     <button id="rematchBtn" class="action-btn gold" type="button">🏆 Rematch</button>
   </section>
-
-  <details class="howto game-rules">
-    <summary>❓ Rules (simplified)</summary>
-    <ul>
-      <li>The table is <strong>open</strong> after the break. The first ball legally pocketed after the break decides solids (1–7) and stripes (9–15).</li>
-      <li>Pocket your own ball legally and you shoot again. Pocket only your opponent's ball and your turn ends (their ball stays down).</li>
-      <li><strong>Scratch system:</strong> pocket the cue ball and it's a scratch — big banner, scratch counter goes up, turn passes, and your opponent gets ball in hand anywhere (drag cue ball + Place). Scratch on the 8-ball = you lose.</li>
-      <li><strong>Other fouls:</strong> hitting no ball, or hitting the wrong group first. Same ball-in-hand penalty.</li>
-      <li>Clear your group, then pocket the 8-ball to win. Pocketing the 8 early, or scratching while pocketing it, loses. An 8-ball on the break is re-spotted.</li>
-      <li>Spin is simplified: follow/draw changes the cue ball after contact; side spin kicks off cushions. No rail-after-contact or called-pocket rules.</li>
-    </ul>
-  </details>
 </section>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="game.js?v=3"></script>
+<script src="game.js?v=4"></script>
 </body>
 </html>

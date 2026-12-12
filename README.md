@@ -30,9 +30,10 @@ python3 -m http.server 8000
 - **⚡ Auto Match — coming soon.** Automatic matching is *not* faked: it needs the online
   backend (roadmap below). The menu button is disabled until that exists.
 
-Enter names on the home menu, pick a mode, tap **PLAY**. The menu shows your lifetime
-wins/games (saved only in your own browser). In game, the scoreboard tracks games won;
-**Rematch** keeps the score, **New game** resets it, 🏠 returns to the menu.
+Enter names on the home menu, pick a mode, table, and cue, tap **PLAY**. The menu shows
+your lifetime wins/games (saved only in your own browser). In game, the scoreboard tracks
+games won; **⏸ pause** has Resume, Rematch (keeps the score), New game (resets it), the
+cue rack, rules, and 🏠 Menu.
 
 ## City tables 🏙️
 
@@ -50,13 +51,37 @@ Every table is an original design with its own felt, rails, accent, and centre e
 | Fujairah Coast | Ocean-blue felt, coral accents |
 | Ras Al Khaimah Peaks | Slate felt, amber accents |
 
+## Full-screen landscape play 📱
+
+Tapping **PLAY** asks the browser for **full screen + landscape lock**, and the game
+screen is the table edge-to-edge: player cards, banner, aiming wheel, power bar, spin,
+and SHOOT are compact overlays on top of it. There is no page scrolling during play.
+
+- If you hold the phone upright, a **"Rotate your phone"** screen appears (your game is
+  preserved behind it) with a button to try full-screen landscape again.
+- Some browsers block full-screen or orientation lock (notably **iOS Safari**, which has
+  no element full-screen for web pages). The game still works — just rotate the phone
+  sideways yourself. Installing it as an app (below) gives the cleanest full-screen
+  landscape experience, since the installed app declares landscape orientation.
+- Leaving to the menu exits full-screen and unlocks orientation.
+
+## Cues 🎱
+
+Pick your cue on the home menu or in pause — **all unlocked**, choice saved on your
+phone, and in online play each player sees the other's cue on their turn. Every design
+is original and drawn in code: **Crimson Classic, Dubai Gold, Marina Teal, Desert Sand,
+Midnight Carbon, Royal Emerald, Pearl White** (different shaft, wrap, pattern, ring, and
+tip colours). Cues are **cosmetic only** — aiming guide, power, and physics are identical
+for every cue, so play stays fair.
+
 ## Install it like an app 📲
 
 8 Ball Red is a **PWA** (installable web app): open the Pages link, then either tap
 **Install 8 Ball Red app** if the button appears, or use the browser menu →
 **Add to Home Screen**. It then opens full-screen from its own icon and works offline
-for local modes (online still needs internet). Updates arrive automatically when a new
-version is published — assets are versioned (`?v=3`) so phones don't mix old and new files.
+for local modes (online still needs internet). The installed app opens in **landscape**
+for full-screen play. Updates arrive automatically when a new version is published —
+assets are versioned (`?v=4`) so phones don't mix old and new files.
 
 A Play Store / App Store listing is a later step: it needs a developer account
 (and store review), then wrapping this same web game. The PWA is the free first step.
@@ -65,16 +90,20 @@ A Play Store / App Store listing is a later step: it needs a developer account
 
 - **Drag on the table** to aim (touch or mouse). The dashed line shows the cue-ball path,
   the ghost circle shows first contact, and the gold line shows where that ball should go.
-- **◀ ▶ fine aim** buttons (hold to keep adjusting) or ←/→ arrow keys.
+- **Aiming wheel** on the right side: drag your thumb **around the dial** for fine aim —
+  a big sweep makes only a small, precise angle change. The ◀ ▶ buttons under it (hold to
+  keep adjusting) and ←/→ arrow keys also fine-aim. The wheel is disabled while balls
+  move and on the computer's / online friend's turn.
 - **Red power bar** on the right: drag up for more power, down for less, then tap the big
-  **SHOOT** button (or Space). The cue stick pulls back with power and lunges on the shot.
-  You can't shoot while balls are moving.
-- **Spin ball** under the power bar: drag the red dot to add english —
+  **SHOOT** button (bottom-right, or Space). The cue stick pulls back with power and
+  lunges on the shot. You can't shoot while balls are moving.
+- **Spin ball** bottom-left: drag the red dot to add english —
   top = follow through after contact, bottom = draw back, left/right = side spin that
   kicks off cushions. **Centre** resets it. (Simplified spin, but it changes real shots.)
 - **Ball in hand** after a foul (and for the break): drag the cue ball to a free spot —
   behind the line on the break — then tap **Place ball here**.
-- 🔊/🔇 on the menu toggles click/pocket sounds (generated in the browser, no audio files).
+- 🔊/🔇 (menu and in-game) toggles click/pocket sounds (generated in the browser, no audio files).
+- **⏸ pause** (top-right) opens the cue rack, Rematch/New game/Menu, and rules without leaving the table.
 - The gold bar under the active player's card is a gentle 30-second turn timer —
   visual only, no penalty when it fills.
 
@@ -93,6 +122,12 @@ A Play Store / App Store listing is a later step: it needs a developer account
 - Clear your group, then pocket the 8-ball to win. Pocketing the 8 early, or scratching
   while pocketing it, loses. An 8-ball on the break is re-spotted.
 - No "rail after contact" or called-pocket rules in this version.
+
+**Full-screen troubleshooting:** if PLAY doesn't go full-screen, your browser is
+blocking it (common on iOS Safari and inside some in-app browsers). Rotate the phone
+sideways, or open the link in Chrome/Samsung Internet, or install the app to the home
+screen — installed mode is landscape and chrome-free. The game itself is identical
+either way; only the browser bars differ.
 
 ## Online beta — honest limitation
 
@@ -124,14 +159,15 @@ That needs an account and a little setup. Until it exists, Auto Match stays a di
 
 ## Files
 
-- `index.html` — home menu (modes, difficulty, city-table picker) + game screen
-- `styles.css` — original red/black/gold mobile-first styling (portrait and landscape)
+- `index.html` — home menu (modes, difficulty, city-table + cue pickers) + full-screen game screen
+- `styles.css` — original red/black/gold styling; menu portrait-friendly, game full-screen landscape overlays
 - `game.js` — physics (incl. simplified spin), rules incl. scratch system, city tables,
-  difficulty AI, sound, effects, online beta, install prompt
+  changeable cues, aiming wheel, fullscreen/orientation handling, difficulty AI, sound,
+  effects, online beta, install prompt
 - `manifest.webmanifest` + `icon.svg` + `sw.js` — installable PWA with versioned offline cache
 - `.nojekyll` — tells GitHub Pages to serve the files as-is
 
-Assets are cache-busted with a version query (`styles.css?v=3`, `game.js?v=3`).
+Assets are cache-busted with a version query (`styles.css?v=4`, `game.js?v=4`).
 **When publishing a new version, bump the version** in `index.html` and `sw.js`
 (`CACHE_VERSION`) together, so phones never mix a new page with stale styling.
 

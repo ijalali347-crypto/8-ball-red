@@ -64,6 +64,49 @@ const validDifficulty = (d) => Object.prototype.hasOwnProperty.call(DIFFICULTY, 
 const aiParamsFor = (d) => DIFFICULTY[validDifficulty(d) ? d : 'normal'];
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
+// ---------- Changeable cues (original designs, cosmetic only) ----------
+const CUES = [
+  { id: 'crimson-classic', name: 'Crimson Classic', desc: 'Red wrap · gold ring',
+    shaft: ['#f0d2a0', '#c08b4e'], wrap: '#2b0a12', stripe: '#d90429', ring: '#f2b705',
+    ferrule: '#f5efe0', tip: '#7ec8e3', butt: '#12060a', pattern: 'bands' },
+  { id: 'dubai-gold', name: 'Dubai Gold', desc: 'Gold wrap · black diamonds',
+    shaft: ['#f7e3b0', '#d9a84e'], wrap: '#8a5a00', stripe: '#1c1206', ring: '#fff0bd',
+    ferrule: '#fff8e6', tip: '#3a6ea5', butt: '#2a1a00', pattern: 'diamonds' },
+  { id: 'marina-teal', name: 'Marina Teal', desc: 'Teal wrap · silver ring',
+    shaft: ['#e8dcc0', '#b89a68'], wrap: '#07333a', stripe: '#14b8a6', ring: '#d7dde3',
+    ferrule: '#eef4f2', tip: '#2563eb', butt: '#04222a', pattern: 'bands' },
+  { id: 'desert-sand', name: 'Desert Sand', desc: 'Sand wrap · bronze ring',
+    shaft: ['#f3dfba', '#cfa06a'], wrap: '#6b4a26', stripe: '#e8cf9a', ring: '#b57e4e',
+    ferrule: '#f7ecd4', tip: '#8a5a2a', butt: '#3a2812', pattern: 'diamonds' },
+  { id: 'midnight-carbon', name: 'Midnight Carbon', desc: 'Black carbon · red ring',
+    shaft: ['#4a5058', '#171b20'], wrap: '#0b0d10', stripe: '#3d454f', ring: '#d90429',
+    ferrule: '#d7dde3', tip: '#111827', butt: '#05070a', pattern: 'carbon' },
+  { id: 'royal-emerald', name: 'Royal Emerald', desc: 'Emerald wrap · gold ring',
+    shaft: ['#eed9ae', '#bd9257'], wrap: '#063d2a', stripe: '#10b981', ring: '#f2b705',
+    ferrule: '#f2f7ee', tip: '#0d6b45', butt: '#03241a', pattern: 'bands' },
+  { id: 'pearl-white', name: 'Pearl White', desc: 'Pearl wrap · rose ring',
+    shaft: ['#faf3e6', '#d8c6a8'], wrap: '#e9e2d4', stripe: '#e0112e', ring: '#c98a9a',
+    ferrule: '#ffffff', tip: '#7ec8e3', butt: '#8a7a68', pattern: 'plain' }
+];
+const CUE_IDS = CUES.map(c => c.id);
+const validCueId = (id) => CUE_IDS.includes(id);
+const cueById = (id) => CUES.find(c => c.id === id) || CUES[0];
+
+// ---------- Aiming wheel math (fine rotation) ----------
+const normalizeAngle = (a) => {
+  let x = a % (Math.PI * 2);
+  if (x > Math.PI) x -= Math.PI * 2;
+  if (x < -Math.PI) x += Math.PI * 2;
+  return x;
+};
+// Dragging around the wheel: pointer-angle movement maps to a much smaller
+// aim change (default 0.12x) so a big thumb movement = precise adjustment.
+function aimWheelDelta(prevPointerAngle, currPointerAngle, sensitivity) {
+  const sens = isNum(sensitivity, 0.01, 1) ? sensitivity : 0.12;
+  if (!Number.isFinite(prevPointerAngle) || !Number.isFinite(currPointerAngle)) return 0;
+  return normalizeAngle(currPointerAngle - prevPointerAngle) * sens;
+}
+
 // ---------- Rack / state ----------
 const RACK_ROWS = [[1], [9, 2], [3, 8, 10], [11, 4, 12, 5], [6, 13, 7, 14, 15]];
 function createRack() {
@@ -80,7 +123,7 @@ function createRack() {
   return balls.sort((a, b) => a.id - b.id);
 }
 
-function createGameState(names, tableId) {
+function createGameState(names, tableId, cueIds) {
   return {
     balls: createRack(),
     turn: 0,
@@ -91,6 +134,8 @@ function createGameState(names, tableId) {
     winner: null,
     message: '',
     tableId: validTableId(tableId) ? tableId : 'crimson',
+    cueIds: [validCueId(cueIds && cueIds[0]) ? cueIds[0] : 'crimson-classic',
+             validCueId(cueIds && cueIds[1]) ? cueIds[1] : 'midnight-carbon'],
     scratches: [0, 0],
     names: [String(names && names[0] || 'Player 1').slice(0, 16),
             String(names && names[1] || 'Player 2').slice(0, 16)],
@@ -339,28 +384,32 @@ function validSpin(m) { // spin optional for older clients, but strictly bounded
 }
 const spinFromMsg = (m) => ({ x: isNum(m.spinX, -1, 1) ? m.spinX : 0,
                               y: isNum(m.spinY, -1, 1) ? m.spinY : 0 });
+const validCueField = (m) => m.cueId === undefined || validCueId(m.cueId);
+const validCuePair = (v) => v === undefined ||
+  (Array.isArray(v) && v.length === 2 && v.every(validCueId));
 function validateMessage(m) {
   if (!m || typeof m !== 'object' || typeof m.type !== 'string') return false;
   switch (m.type) {
     case 'hello':  return typeof m.name === 'string' && m.name.length <= 16 &&
-                          (m.tableId === undefined || validTableId(m.tableId));
-    case 'aim':    return isNum(m.angle, -Math.PI * 2, Math.PI * 2) && isNum(m.power, 0, 100) && validSpin(m);
-    case 'shoot':  return isNum(m.angle, -Math.PI * 2, Math.PI * 2) && isNum(m.power, 0, 100) && validSpin(m);
+                          (m.tableId === undefined || validTableId(m.tableId)) && validCueField(m);
+    case 'aim':    return isNum(m.angle, -Math.PI * 2, Math.PI * 2) && isNum(m.power, 0, 100) && validSpin(m) && validCueField(m);
+    case 'shoot':  return isNum(m.angle, -Math.PI * 2, Math.PI * 2) && isNum(m.power, 0, 100) && validSpin(m) && validCueField(m);
     case 'place':  return isNum(m.x, TABLE.left, TABLE.right) && isNum(m.y, TABLE.top, TABLE.bottom);
     case 'welcome': return typeof m.name === 'string' && m.name.length <= 16 &&
-                          (m.tableId === undefined || validTableId(m.tableId));
+                          (m.tableId === undefined || validTableId(m.tableId)) && validCueField(m);
     case 'state':  return !!m.state && Array.isArray(m.state.balls) && m.state.balls.length === 16 &&
                           m.state.balls.every(b => b && isNum(b.x, -50, TABLE.w + 50) && isNum(b.y, -50, TABLE.h + 50) &&
                                                    typeof b.active === 'boolean') &&
                           (m.state.turn === 0 || m.state.turn === 1) &&
                           typeof m.state.phase === 'string' &&
                           (m.state.tableId === undefined || validTableId(m.state.tableId)) &&
+                          validCuePair(m.state.cueIds) &&
                           (m.state.scratches === undefined ||
                             (Array.isArray(m.state.scratches) && m.state.scratches.length === 2 &&
                              m.state.scratches.every(n => Number.isInteger(n) && n >= 0 && n < 1000)));
     case 'shot':   return isNum(m.angle, -Math.PI * 2, Math.PI * 2) && isNum(m.power, 0, 100) && validSpin(m) &&
                           isNum(m.cueX, TABLE.left, TABLE.right) && isNum(m.cueY, TABLE.top, TABLE.bottom) &&
-                          (m.tableId === undefined || validTableId(m.tableId));
+                          (m.tableId === undefined || validTableId(m.tableId)) && validCueField(m);
     default: return false;
   }
 }
@@ -370,6 +419,8 @@ function serializeState(s) {
     turn: s.turn, groups: s.groups, phase: s.phase, isBreak: s.isBreak,
     breakPlacement: s.breakPlacement, winner: s.winner, message: s.message, names: s.names,
     tableId: validTableId(s.tableId) ? s.tableId : 'crimson',
+    cueIds: [validCueId(s.cueIds && s.cueIds[0]) ? s.cueIds[0] : 'crimson-classic',
+             validCueId(s.cueIds && s.cueIds[1]) ? s.cueIds[1] : 'midnight-carbon'],
     scratches: Array.isArray(s.scratches) ? [s.scratches[0] | 0, s.scratches[1] | 0] : [0, 0]
   };
 }
@@ -385,6 +436,7 @@ function applySerializedState(s, data) {
   s.message = typeof data.message === 'string' ? data.message.slice(0, 200) : '';
   if (Array.isArray(data.names)) s.names = data.names.map(n => String(n).slice(0, 16));
   if (validTableId(data.tableId)) s.tableId = data.tableId;
+  if (validCuePair(data.cueIds) && Array.isArray(data.cueIds)) s.cueIds = data.cueIds.slice();
   if (Array.isArray(data.scratches) && data.scratches.length === 2)
     s.scratches = data.scratches.map(n => clamp(n | 0, 0, 999));
 }
@@ -394,7 +446,8 @@ if (typeof module !== 'undefined' && module.exports) {
     stepPhysics, shoot, evaluateShot, ballsMoving, validCueSpot, remainingOf,
     validateMessage, serializeState, applySerializedState,
     TABLE_THEMES, TABLE_IDS, validTableId, themeById,
-    DIFFICULTY, validDifficulty, aiParamsFor };
+    DIFFICULTY, validDifficulty, aiParamsFor,
+    CUES, CUE_IDS, validCueId, cueById, normalizeAngle, aimWheelDelta };
 }
 
 // ================= Browser app =================
@@ -415,17 +468,20 @@ if (typeof document !== 'undefined') {
   let mode = 'ai';              // local | ai | online (menu default: vs computer)
   let difficulty = 'normal';
   let selectedTableId = 'crimson';
+  let selectedCueId = 'crimson-classic';
+  let opponentCueId = 'midnight-carbon'; // AI / online opponent (synced online)
   // persisted menu choices (table + difficulty) on this phone only
   try {
     const savedSettings = JSON.parse(localStorage.getItem('8ballred-settings') || 'null');
     if (savedSettings) {
       if (validTableId(savedSettings.tableId)) selectedTableId = savedSettings.tableId;
       if (validDifficulty(savedSettings.difficulty)) difficulty = savedSettings.difficulty;
+      if (validCueId(savedSettings.cueId)) selectedCueId = savedSettings.cueId;
     }
   } catch (e) {}
   function saveSettings() {
     try { localStorage.setItem('8ballred-settings',
-      JSON.stringify({ tableId: selectedTableId, difficulty })); } catch (e) {}
+      JSON.stringify({ tableId: selectedTableId, difficulty, cueId: selectedCueId })); } catch (e) {}
   }
   const currentTheme = () => themeById(state.tableId);
   function syncTablePicker() {
@@ -434,6 +490,18 @@ if (typeof document !== 'undefined') {
       b.classList.toggle('selected', on);
       b.setAttribute('aria-checked', String(on));
     });
+  }
+  function syncCuePicker() {
+    document.querySelectorAll('.cue-btn').forEach((b) => {
+      const on = b.dataset.cue === selectedCueId;
+      b.classList.toggle('selected', on);
+      b.setAttribute('aria-checked', String(on));
+    });
+  }
+  const myCueIndex = () => (mode === 'online' && onlineRole === 'guest') ? 1 : 0;
+  function applySelectedCue() {
+    if (!Array.isArray(state.cueIds)) state.cueIds = ['crimson-classic', 'midnight-carbon'];
+    state.cueIds[myCueIndex()] = selectedCueId;
   }
   function syncDifficultyUI() {
     document.querySelectorAll('.diff-btn').forEach((b) => {
@@ -446,6 +514,8 @@ if (typeof document !== 'undefined') {
     try { document.documentElement.style.setProperty('--accent', currentTheme().accent); } catch (e) {}
   }
   let onlineRole = null;        // 'host' | 'guest' | null
+  let onlinePanelOpen = false;
+  let isPlaying = false;
   let peer = null, conn = null, onlineConnected = false;
   let aiTimer = null, lastAimSent = 0, guestAim = null, guestShotSent = false;
   let muted = false, audioCtx = null;
@@ -497,7 +567,10 @@ if (typeof document !== 'undefined') {
     const names = [$('name0').value.trim() || 'Player 1',
                    mode === 'ai' ? ($('name1').value.trim() || 'Computer') : ($('name1').value.trim() || 'Player 2')];
     if (mode === 'online' && onlineRole === 'guest') names.reverse();
-    state = createGameState(names, selectedTableId);
+    const oppCue = mode === 'local' ? 'pearl-white' : opponentCueId;
+    state = createGameState(names, selectedTableId,
+      (mode === 'online' && onlineRole === 'guest') ? [oppCue, selectedCueId]
+                                                     : [selectedCueId, oppCue]);
     if (!keepScores) scores = [0, 0];
     guestAim = null; spin = { x: 0, y: 0 }; effects = []; striking = null;
     syncSpinUI(); syncPowerUI();
@@ -572,16 +645,42 @@ if (typeof document !== 'undefined') {
     const key = state.turn + '|' + state.phase + '|' + (state.isBreak ? 'b' : '');
     if (key !== turnKey) { turnKey = key; turnStartedAt = Date.now(); }
     $('placeBtn').classList.toggle('hidden', !(state.phase === 'ballInHand' && humanTurn()));
-    $('onlinePanel').classList.toggle('hidden', mode !== 'online');
+    $('onlinePanel').classList.toggle('hidden', !(mode === 'online' && onlinePanelOpen));
+    $('onlineBtn').classList.toggle('hidden', mode !== 'online');
+    const wheel = $('aimWheel');
+    if (wheel) {
+      const wheelOn = state.phase === 'aim' && humanTurn() && !striking;
+      wheel.classList.toggle('disabled', !wheelOn);
+      wheel.setAttribute('aria-disabled', String(!wheelOn));
+      wheel.style.setProperty('--wheel-rot', (aimAngle * 180 / Math.PI) + 'deg');
+    }
   }
 
   // ----- rendering -----
+  // Fixed logical table coordinates (1000x560); rendering letterboxes the
+  // table into the full viewport so it is as large as possible, undistorted.
+  let view = { scale: 1, ox: 0, oy: 0, cssW: 1000, cssH: 560 };
   function resize() {
-    const w = canvas.clientWidth, h = w * TABLE.h / TABLE.w;
+    const w = canvas.clientWidth || window.innerWidth || TABLE.w;
+    const h = canvas.clientHeight || window.innerHeight || TABLE.h;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    canvas.width = Math.max(1, Math.round(w * dpr));
+    canvas.height = Math.max(1, Math.round(h * dpr));
+    const scale = Math.min(canvas.width / TABLE.w, canvas.height / TABLE.h);
+    view = { scale, ox: (canvas.width - TABLE.w * scale) / 2,
+             oy: (canvas.height - TABLE.h * scale) / 2, cssW: w, cssH: h };
+    updateOrientationUI();
+  }
+  function updateOrientationUI() {
+    const portrait = (window.innerHeight || 0) > (window.innerWidth || 0);
+    document.body.classList.toggle('portrait', portrait);
+    document.body.dataset.orientation = portrait ? 'portrait' : 'landscape';
+    const overlay = $('rotateOverlay');
+    if (overlay) overlay.classList.toggle('hidden', !(isPlaying && portrait));
   }
   window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', () => setTimeout(resize, 60));
+  document.addEventListener('fullscreenchange', () => setTimeout(resize, 60));
 
   function aimGuide() {
     const cue = cueBall(state);
@@ -639,8 +738,14 @@ if (typeof document !== 'undefined') {
   }
 
   function draw() {
-    const scale = canvas.width / TABLE.w;
-    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    const theme0 = currentTheme();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const bg = ctx.createRadialGradient(canvas.width / 2, canvas.height / 2, 40,
+      canvas.width / 2, canvas.height / 2, Math.max(canvas.width, canvas.height) * 0.72);
+    bg.addColorStop(0, theme0.felt[1]); bg.addColorStop(0.55, '#16040a'); bg.addColorStop(1, '#050103');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(view.scale, 0, 0, view.scale, view.ox, view.oy);
     // city-table rails with grain + accent pinstripe (original 8 Ball Red look)
     const theme = currentTheme();
     const wood = ctx.createLinearGradient(0, 0, TABLE.w, TABLE.h);
@@ -762,17 +867,30 @@ if (typeof document !== 'undefined') {
         ctx.strokeStyle = style; ctx.lineWidth = width; ctx.lineCap = 'round';
         ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
       };
+      const cueDesign = cueById(state.cueIds && state.cueIds[state.turn]);
       const base = BALL_R + pull;
       seg(base + 6, base + 330, 13, 'rgba(0,0,0,.35)');            // shadow
-      seg(base, base + 12, 8, '#7ec8e3');                          // tip
-      seg(base + 10, base + 26, 9, '#f5efe0');                     // ferrule
+      seg(base, base + 12, 8, cueDesign.tip);                      // tip
+      seg(base + 10, base + 26, 9, cueDesign.ferrule);             // ferrule
       const shaft = ctx.createLinearGradient(...at(base + 24), ...at(base + 210));
-      shaft.addColorStop(0, '#f0d2a0'); shaft.addColorStop(1, '#c08b4e');
+      shaft.addColorStop(0, cueDesign.shaft[0]); shaft.addColorStop(1, cueDesign.shaft[1]);
       seg(base + 24, base + 210, 10, shaft);                       // shaft
-      seg(base + 210, base + 222, 12, '#f2b705');                  // gold ring
-      seg(base + 222, base + 310, 13, '#2b0a12');                  // wrap
-      for (let d = base + 232; d < base + 306; d += 13) seg(d, d + 5, 13.5, '#d90429');
-      seg(base + 310, base + 326, 13, '#12060a');                  // butt cap
+      seg(base + 210, base + 222, 12, cueDesign.ring);             // ring
+      seg(base + 222, base + 310, 13, cueDesign.wrap);             // wrap
+      if (cueDesign.pattern === 'bands') {
+        for (let d = base + 232; d < base + 306; d += 13) seg(d, d + 5, 13.5, cueDesign.stripe);
+      } else if (cueDesign.pattern === 'diamonds') {
+        for (let d = base + 236; d < base + 306; d += 18) {
+          const [px, py] = at(d);
+          ctx.save(); ctx.translate(px, py); ctx.rotate(Math.PI / 4);
+          ctx.fillStyle = cueDesign.stripe; ctx.fillRect(-4.5, -4.5, 9, 9); ctx.restore();
+        }
+      } else if (cueDesign.pattern === 'carbon') {
+        for (let d = base + 228; d < base + 308; d += 7) seg(d, d + 2.5, 13.5, cueDesign.stripe);
+      } else { // plain: one elegant stripe
+        seg(base + 258, base + 270, 13.5, cueDesign.stripe);
+      }
+      seg(base + 310, base + 326, 13, cueDesign.butt);             // butt cap
       ctx.restore();
     }
     if (state.phase === 'ballInHand') {
@@ -863,7 +981,7 @@ if (typeof document !== 'undefined') {
     const useSpin = sp || spin;
     if (mode === 'online' && onlineRole === 'host' && onlineConnected) {
       const cue = cueBall(state);
-      send({ type: 'shot', angle, power: pow, spinX: useSpin.x, spinY: useSpin.y, cueX: cue.x, cueY: cue.y, tableId: state.tableId });
+      send({ type: 'shot', angle, power: pow, spinX: useSpin.x, spinY: useSpin.y, cueX: cue.x, cueY: cue.y, tableId: state.tableId, cueId: selectedCueId });
     }
     striking = { start: performance.now() };
     updateUI();
@@ -878,8 +996,9 @@ if (typeof document !== 'undefined') {
   // ----- input -----
   function canvasPoint(ev) {
     const r = canvas.getBoundingClientRect();
-    return { x: (ev.clientX - r.left) / r.width * TABLE.w,
-             y: (ev.clientY - r.top) / r.height * TABLE.h };
+    const px = (ev.clientX - r.left) / (r.width || view.cssW) * canvas.width;
+    const py = (ev.clientY - r.top) / (r.height || view.cssH) * canvas.height;
+    return { x: (px - view.ox) / view.scale, y: (py - view.oy) / view.scale };
   }
   let dragging = false;
   canvas.addEventListener('pointerdown', (ev) => {
@@ -910,7 +1029,7 @@ if (typeof document !== 'undefined') {
     const now = Date.now();
     if (now - lastAimSent < 120) return;
     lastAimSent = now;
-    send({ type: 'aim', angle: aimAngle, power, spinX: spin.x, spinY: spin.y });
+    send({ type: 'aim', angle: aimAngle, power, spinX: spin.x, spinY: spin.y, cueId: selectedCueId });
   }
   const fineAim = (deg) => {
     if (state.phase !== 'aim' || !humanTurn()) return;
@@ -928,6 +1047,43 @@ if (typeof document !== 'undefined') {
   };
   holdFine($('aimLeft'), -0.18);
   holdFine($('aimRight'), 0.18);
+
+  // aiming wheel (right side): drag around the dial for fine aim.
+  // Pointer rotation maps to a small aim change via aimWheelDelta (0.12x),
+  // so a big thumb sweep makes a precise adjustment. Vertical drags near
+  // the rim work too because they change the pointer angle around centre.
+  const aimWheel = $('aimWheel');
+  let wheelDragging = false, wheelLastAngle = null;
+  const wheelPointerAngle = (ev) => {
+    const r = aimWheel.getBoundingClientRect();
+    return Math.atan2(ev.clientY - (r.top + r.height / 2),
+                      ev.clientX - (r.left + r.width / 2));
+  };
+  const wheelAllowed = () => state.phase === 'aim' && humanTurn() && !striking;
+  aimWheel.addEventListener('pointerdown', (ev) => {
+    if (!wheelAllowed()) return;
+    ev.preventDefault();
+    wheelDragging = true;
+    wheelLastAngle = wheelPointerAngle(ev);
+    try { aimWheel.setPointerCapture(ev.pointerId); } catch (e) {}
+    aimWheel.classList.add('active');
+  });
+  aimWheel.addEventListener('pointermove', (ev) => {
+    if (!wheelDragging) return;
+    if (!wheelAllowed()) { wheelDragging = false; aimWheel.classList.remove('active'); return; }
+    const nowAngle = wheelPointerAngle(ev);
+    aimAngle = normalizeAngle(aimAngle + aimWheelDelta(wheelLastAngle, nowAngle));
+    wheelLastAngle = nowAngle;
+    aimWheel.style.setProperty('--wheel-rot', (aimAngle * 180 / Math.PI) + 'deg');
+    sendAimThrottled();
+  });
+  const wheelStop = () => { wheelDragging = false; wheelLastAngle = null; aimWheel.classList.remove('active'); };
+  aimWheel.addEventListener('pointerup', wheelStop);
+  aimWheel.addEventListener('pointercancel', wheelStop);
+  aimWheel.addEventListener('keydown', (ev) => {
+    if (ev.key === 'ArrowLeft' || ev.key === 'ArrowDown') { ev.preventDefault(); fineAim(-0.1); }
+    if (ev.key === 'ArrowRight' || ev.key === 'ArrowUp') { ev.preventDefault(); fineAim(0.1); }
+  });
 
   // vertical power bar: drag up/down (foolproof: SHOOT button still fires)
   const powerBar = $('powerBar');
@@ -975,7 +1131,7 @@ if (typeof document !== 'undefined') {
     if (state.phase !== 'aim' || !humanTurn()) return;
     if (mode === 'online' && onlineRole === 'guest') {
       if (!onlineConnected) { setOnlineStatus('Not connected — join a room first. Local modes still work.'); return; }
-      send({ type: 'shoot', angle: aimAngle, power, spinX: spin.x, spinY: spin.y });
+      send({ type: 'shoot', angle: aimAngle, power, spinX: spin.x, spinY: spin.y, cueId: selectedCueId });
       guestShotSent = true; updateUI(); // host broadcasts the shot/state back
     } else doShoot(aimAngle, power);
   });
@@ -1000,11 +1156,16 @@ if (typeof document !== 'undefined') {
     else if (e.key === ' ' && state.phase === 'aim' && humanTurn()) { e.preventDefault(); $('shootBtn').click(); }
   });
 
-  $('muteBtn').addEventListener('click', () => {
-    muted = !muted;
-    $('muteBtn').textContent = muted ? '🔇' : '🔊';
-    $('muteBtn').setAttribute('aria-pressed', String(muted));
-  });
+  function syncMuteUI() {
+    for (const id of ['muteBtn', 'gameMuteBtn']) {
+      const b = $(id); if (!b) continue;
+      b.textContent = muted ? '🔇' : '🔊';
+      b.setAttribute('aria-pressed', String(muted));
+    }
+  }
+  const toggleMute = () => { muted = !muted; syncMuteUI(); };
+  $('muteBtn').addEventListener('click', toggleMute);
+  $('gameMuteBtn').addEventListener('click', toggleMute);
   // home menu: mode cards + PLAY
   document.querySelectorAll('.mode-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -1017,23 +1178,80 @@ if (typeof document !== 'undefined') {
       if (mode === 'local' && $('name1').value === 'Computer') $('name1').value = 'Player 2';
     });
   });
+  // Full-screen landscape play. Called from tap handlers (user gesture);
+  // every step is best-effort so unsupported browsers (e.g. iOS Safari,
+  // which has no element fullscreen / orientation lock) simply play in
+  // the normal viewport with the rotate prompt as guidance.
+  async function enterFullscreenLandscape() {
+    try {
+      const el = document.documentElement;
+      if (el && el.requestFullscreen && !document.fullscreenElement) {
+        try { await el.requestFullscreen({ navigationUI: 'hide' }); }
+        catch (e) { await el.requestFullscreen(); }
+      }
+    } catch (e) { /* fullscreen blocked: play windowed */ }
+    try {
+      if (screen.orientation && screen.orientation.lock)
+        await screen.orientation.lock('landscape');
+    } catch (e) { /* orientation lock unsupported/blocked */ }
+    setTimeout(resize, 80);
+  }
+  function exitFullscreenLandscape() {
+    try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
+    try {
+      if (document.fullscreenElement && document.exitFullscreen) {
+        const r = document.exitFullscreen();
+        if (r && r.catch) r.catch(() => {});
+      }
+    } catch (e) {}
+  }
   function showGame() {
+    isPlaying = true;
+    document.body.classList.add('playing');
     $('menuScreen').classList.add('hidden');
     $('gameScreen').classList.remove('hidden');
+    $('pauseOverlay').classList.add('hidden');
     resize();
+    updateOrientationUI();
   }
   function showMenu() {
+    isPlaying = false;
+    onlinePanelOpen = false;
+    document.body.classList.remove('playing');
+    $('pauseOverlay').classList.add('hidden');
     $('gameScreen').classList.add('hidden');
     $('menuScreen').classList.remove('hidden');
+    exitFullscreenLandscape();
     syncMenuStats();
+    updateOrientationUI();
   }
   $('playBtn').addEventListener('click', () => {
     if (mode !== 'online') onlineRole = null;
+    onlinePanelOpen = mode === 'online';
     showGame();
+    enterFullscreenLandscape(); // inside the tap gesture
     newGame(false);
+    updateUI();
     if (mode === 'online' && typeof Peer === 'undefined')
       setOnlineStatus('Online library could not load (no internet/CDN blocked). Local modes still work — try again when online.');
   });
+  $('rotateBtn').addEventListener('click', () => { enterFullscreenLandscape(); });
+  $('pauseBtn').addEventListener('click', () => { $('pauseOverlay').classList.remove('hidden'); syncCuePicker(); });
+  $('resumeBtn').addEventListener('click', () => {
+    $('pauseOverlay').classList.add('hidden');
+    enterFullscreenLandscape();
+  });
+  $('onlineBtn').addEventListener('click', () => { onlinePanelOpen = !onlinePanelOpen; updateUI(); });
+  $('closeOnlineBtn').addEventListener('click', () => { onlinePanelOpen = false; updateUI(); });
+  $('pauseNewBtn').addEventListener('click', () => { $('pauseOverlay').classList.add('hidden'); newGame(false); });
+  $('pauseRematchBtn').addEventListener('click', () => { $('pauseOverlay').classList.add('hidden'); $('rematchBtn').click(); });
+  $('pauseMenuBtn').addEventListener('click', showMenu);
+  // stop pull-to-refresh / pinch-zoom gestures stealing shots during play
+  $('gameScreen').addEventListener('touchmove', (ev) => {
+    if (ev.target.closest && ev.target.closest('.pause-overlay, .online')) return;
+    if (isPlaying) ev.preventDefault();
+  }, { passive: false });
+  document.addEventListener('gesturestart', (ev) => { if (isPlaying) ev.preventDefault(); });
   $('homeBtn').addEventListener('click', showMenu);
   $('winMenuBtn').addEventListener('click', showMenu);
   $('winRematchBtn').addEventListener('click', () => $('rematchBtn').click());
@@ -1142,7 +1360,7 @@ if (typeof document !== 'undefined') {
     c.on('open', () => {
       onlineConnected = true;
       if (onlineRole === 'guest') {
-        send({ type: 'hello', name: $('name0').value.trim() || 'Player 2' });
+        send({ type: 'hello', name: $('name0').value.trim() || 'Player 2', cueId: selectedCueId });
         setOnlineStatus('Connected! Waiting for the host to start…');
       } else {
         setOnlineStatus('Friend connected! You break — place the cue ball and shoot.');
@@ -1160,13 +1378,15 @@ if (typeof document !== 'undefined') {
   function handleOnlineMessage(msg) {
     if (onlineRole === 'host') {
       if (msg.type === 'hello') {
+        if (validCueId(msg.cueId)) { opponentCueId = msg.cueId; state.cueIds[1] = msg.cueId; }
         state.names[1] = msg.name.slice(0, 16) || 'Friend';
         $('name1').value = state.names[1];
-        send({ type: 'welcome', name: state.names[0], tableId: state.tableId });
+        send({ type: 'welcome', name: state.names[0], tableId: state.tableId, cueId: selectedCueId });
         broadcastState(); updateUI();
       } else if (state.turn !== 1) {
         return; // guest intents only on guest's turn
       } else if (msg.type === 'aim' && state.phase === 'aim') {
+        if (validCueId(msg.cueId)) { opponentCueId = msg.cueId; state.cueIds[1] = msg.cueId; }
         guestAim = { angle: msg.angle, power: msg.power };
         aimAngle = msg.angle; power = msg.power; spin = spinFromMsg(msg);
         syncPowerUI(); syncSpinUI();
@@ -1177,15 +1397,18 @@ if (typeof document !== 'undefined') {
           state.phase = 'aim'; resetAimToRack(); updateUI(); broadcastState();
         }
       } else if (msg.type === 'shoot' && state.phase === 'aim') {
+        if (validCueId(msg.cueId)) { opponentCueId = msg.cueId; state.cueIds[1] = msg.cueId; }
         doShoot(msg.angle, msg.power, spinFromMsg(msg)); // broadcasts 'shot', state on settle
       }
     } else if (onlineRole === 'guest') {
       if (msg.type === 'welcome') {
+        if (validCueId(msg.cueId)) { opponentCueId = msg.cueId; state.cueIds[0] = msg.cueId; }
         state.names[0] = msg.name.slice(0, 16) || 'Host';
         if (validTableId(msg.tableId)) { state.tableId = msg.tableId; selectedTableId = msg.tableId; syncTablePicker(); }
         setOnlineStatus('Connected to host. Host breaks first.');
       } else if (msg.type === 'shot' && state.phase !== 'moving') {
         guestShotSent = false;
+        if (validCueId(msg.cueId)) { opponentCueId = msg.cueId; state.cueIds[0] = msg.cueId; }
         if (validTableId(msg.tableId)) state.tableId = msg.tableId;
         const cue = cueBall(state); cue.x = msg.cueX; cue.y = msg.cueY; cue.active = true;
         aimAngle = msg.angle; power = msg.power; spin = spinFromMsg(msg);
@@ -1208,6 +1431,7 @@ if (typeof document !== 'undefined') {
         if (state.phase === 'gameOver' && !wasOver) setOnlineStatus('Game over — host can start a rematch.');
         updateUI();
       } else if (msg.type === 'aim') {
+        if (validCueId(msg.cueId)) { opponentCueId = msg.cueId; state.cueIds[0] = msg.cueId; }
         aimAngle = msg.angle; power = msg.power; spin = spinFromMsg(msg);
         syncPowerUI(); syncSpinUI();
       }
@@ -1277,7 +1501,16 @@ if (typeof document !== 'undefined') {
       saveSettings(); syncDifficultyUI();
     });
   });
-  syncTablePicker(); syncDifficultyUI();
+  document.querySelectorAll('.cue-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!validCueId(btn.dataset.cue)) return;
+      selectedCueId = btn.dataset.cue;
+      applySelectedCue();
+      saveSettings(); syncCuePicker();
+      sendAimThrottled(); // online friend sees the new cue on your turn
+    });
+  });
+  syncTablePicker(); syncDifficultyUI(); syncCuePicker();
 
   // installable PWA: install prompt when the browser offers it
   let deferredInstall = null;
@@ -1301,12 +1534,13 @@ if (typeof document !== 'undefined') {
   // service worker (versioned cache; guarded so file:// and old browsers never crash)
   if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js?v=3').catch(() => { /* offline cache is optional */ });
+      navigator.serviceWorker.register('sw.js?v=4').catch(() => { /* offline cache is optional */ });
     });
   }
 
   // ----- init -----
-  syncMenuStats(); syncPowerUI(); syncSpinUI();
+  syncMenuStats(); syncPowerUI(); syncSpinUI(); syncMuteUI();
   newGame(false);
+  resize();
   requestAnimationFrame(frame);
 }
