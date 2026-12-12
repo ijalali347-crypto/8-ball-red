@@ -28,7 +28,7 @@ body{font-family:system-ui,-apple-system,Roboto,sans-serif;background:radial-gra
 .game-screen{position:fixed;inset:0;width:100dvw;height:100dvh;overflow:hidden;background:#0d0205}
 canvas#table{display:block;width:100%;height:100%;touch-action:none}
 </style>
-<link rel="stylesheet" href="styles.css?v=7">
+<link rel="stylesheet" href="styles.css?v=8">
 </head>
 <body>
 
@@ -183,7 +183,7 @@ canvas#table{display:block;width:100%;height:100%;touch-action:none}
     <summary>❓ How to play</summary>
     <ul>
       <li><strong>Drag on the table</strong> to aim — the dashed line shows where the cue ball goes.</li>
-      <li><strong>Portrait or landscape:</strong> tapping PLAY goes full-screen. Upright, the table stands vertical with your ball trays down the right side; sideways, the table fills the screen with the aiming wheel on the right.</li>
+      <li><strong>Opens sideways (landscape):</strong> 8 Ball Red opens rotated, like a real pool table — tapping PLAY goes full-screen and rotates the game for you, and the <strong>bigger table</strong> fills the screen. If your browser blocks rotation, turn your phone sideways; upright play still works as a fallback with the vertical table and trays down the right side.</li>
       <li>Fine aim: drag the <strong>aiming ruler</strong> along the bottom (portrait) or the <strong>aiming wheel</strong> on the right (landscape). Aiming at a wrong-group ball shows a red ⛔ marker.</li>
       <li><strong>Pull the cue stick on the right down, then release to shoot</strong> — there is no shoot button. The separate shooting cue stands on the <strong>right edge</strong> of the screen in portrait and landscape: pull it <strong>down</strong>, the table cue pulls back and power fills, then <strong>release to strike</strong>. Push it back up to near-zero and release to cancel. (Dragging the table cue backwards still works too.)</li>
       <li>Balls <strong>roll and spin like real balls</strong> — numbers and stripes turn as they travel, and the turn waits until every ball has finished rolling <em>and</em> spinning.</li>
@@ -200,7 +200,7 @@ canvas#table{display:block;width:100%;height:100%;touch-action:none}
   <footer class="menu-foot">An original friendly pool game. No coins, no real money — just bragging rights.</footer>
 </section>
 
-<!-- ============ GAME (full-screen, portrait vertical / landscape horizontal) ============ -->
+<!-- ============ GAME (full-screen landscape-first; portrait vertical fallback) ============ -->
 <section id="gameScreen" class="game-screen hidden">
   <div class="table-wrap">
     <canvas id="table" aria-label="Pool table. Drag on the table to aim, use the aiming wheel for fine aim, set spin, then pull the cue stick on the right down and release to shoot."></canvas>
@@ -393,7 +393,18 @@ canvas#table{display:block;width:100%;height:100%;touch-action:none}
   </section>
 </section>
 
+<!-- rotate prompt: shown when the phone is upright; tap attempts fullscreen + landscape lock -->
+<div id="rotateOverlay" class="rotate-overlay hidden" role="dialog" aria-label="Rotate your phone to landscape">
+  <div class="rotate-card">
+    <div class="rotate-icon" aria-hidden="true">📱</div>
+    <h2>Rotate your phone</h2>
+    <p id="rotateSub">8 Ball Red opens sideways, like a real pool table. Tap below to rotate — or turn your phone.</p>
+    <button id="rotatePlayBtn" class="action-btn gold" type="button">↻ Tap to play in landscape</button>
+    <button id="rotateContinueBtn" class="action-btn" type="button">Continue upright</button>
+  </div>
+</div>
+
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="game.js?v=7"></script>
+<script src="game.js?v=8"></script>
 </body>
 </html>

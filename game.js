@@ -4,17 +4,25 @@
    separate from DOM code so it can be unit-tested under Node. */
 
 // ---------- Table geometry (virtual units) ----------
-const TABLE = { w: 1000, h: 560, left: 62, right: 938, top: 62, bottom: 498 };
-TABLE.cx = (TABLE.left + TABLE.right) / 2;   // 500
-TABLE.cy = (TABLE.top + TABLE.bottom) / 2;   // 280
-const BALL_R = 14;
+// v8: wider, phone-landscape-shaped table (1120x540, was 1000x560) with
+// thinner rails, so in landscape it fills ~96% of a wide phone's width at
+// full height instead of ~82% — a visibly bigger table and bigger balls.
+// Playfield 1016x436; all physics/pockets/rack/online coordinates derive
+// from these constants, so every client on v8 stays consistent.
+const TABLE = { w: 1120, h: 540, left: 52, right: 1068, top: 52, bottom: 488 };
+TABLE.cx = (TABLE.left + TABLE.right) / 2;   // 560
+TABLE.cy = (TABLE.top + TABLE.bottom) / 2;   // 270
+TABLE.cueX = 284;    // cue-ball home spot (behind the head string)
+TABLE.headX = 372;   // head string: break placement must stay left of this
+TABLE.apexX = 806;   // rack apex (foot spot)
+const BALL_R = 15;
 const POCKETS = [
-  { x: TABLE.left,  y: TABLE.top,    r: 27 },
-  { x: TABLE.cx,    y: TABLE.top - 6, r: 24 },
-  { x: TABLE.right, y: TABLE.top,    r: 27 },
-  { x: TABLE.left,  y: TABLE.bottom, r: 27 },
-  { x: TABLE.cx,    y: TABLE.bottom + 6, r: 24 },
-  { x: TABLE.right, y: TABLE.bottom, r: 27 }
+  { x: TABLE.left,  y: TABLE.top,    r: 28 },
+  { x: TABLE.cx,    y: TABLE.top - 6, r: 25 },
+  { x: TABLE.right, y: TABLE.top,    r: 28 },
+  { x: TABLE.left,  y: TABLE.bottom, r: 28 },
+  { x: TABLE.cx,    y: TABLE.bottom + 6, r: 25 },
+  { x: TABLE.right, y: TABLE.bottom, r: 28 }
 ];
 const BALL_COLORS = {
   1: '#f6c90e', 2: '#2456c8', 3: '#d92b2b', 4: '#6d28a8',
@@ -236,9 +244,9 @@ function nextDprTier(current, avgFrameMs) {
 }
 
 // ---------- View transform (landscape table / portrait vertical table) ----------
-// One logical physics table (1000x560). Landscape renders it as-is;
+// One logical physics table (1120x540). Landscape renders it as-is;
 // portrait rotates it so the rack is at the top and the cue ball at the
-// bottom: display = (y, 1000 - x) in unscaled display units (560x1000).
+// bottom: display = (y, TABLE.w - x) in unscaled display units (540x1120).
 function makeView(cssW, cssH, dpr) {
   const portrait = cssH > cssW;
   const dw = portrait ? TABLE.h : TABLE.w;
@@ -287,8 +295,8 @@ const RACK_ROWS = [[1], [9, 2], [3, 8, 10], [11, 4, 12, 5], [6, 13, 7, 14, 15]];
 function createRack() {
   const mk = (id, x, y) => ({ id, x, y, vx: 0, vy: 0, active: true,
     orient: initialOrientation(id), angVel: { x: 0, y: 0, z: 0 } });
-  const balls = [mk(0, 262, TABLE.cy)];
-  const apexX = 712, dx = BALL_R * 1.74, dy = BALL_R * 2.02;
+  const balls = [mk(0, TABLE.cueX, TABLE.cy)];
+  const apexX = TABLE.apexX, dx = BALL_R * 1.74, dy = BALL_R * 2.02;
   RACK_ROWS.forEach((row, r) => {
     row.forEach((id, i) => {
       balls.push(mk(id, apexX + r * dx, TABLE.cy + (i - r / 2) * dy));
@@ -332,7 +340,7 @@ const ballsMoving = (s) => !ballsSettled(s);
 function validCueSpot(s, x, y) {
   if (x < TABLE.left + BALL_R || x > TABLE.right - BALL_R ||
       y < TABLE.top + BALL_R || y > TABLE.bottom - BALL_R) return false;
-  if (s.breakPlacement && x > 338) return false; // behind head string on break
+  if (s.breakPlacement && x > TABLE.headX) return false; // behind head string on break
   for (const p of POCKETS) if (Math.hypot(x - p.x, y - p.y) < p.r + 4) return false;
   for (const b of s.balls) {
     if (b.id !== 0 && b.active && Math.hypot(x - b.x, y - b.y) < BALL_R * 2 + 1) return false;
@@ -340,13 +348,15 @@ function validCueSpot(s, x, y) {
   return true;
 }
 function findFreeCueSpot(s) {
-  const candidates = [[262, TABLE.cy], [262, 200], [262, 360], [500, TABLE.cy],
-                      [400, 200], [400, 360], [600, TABLE.cy], [180, TABLE.cy]];
+  const candidates = [[TABLE.cueX, TABLE.cy], [TABLE.cueX, TABLE.cy - 85],
+                      [TABLE.cueX, TABLE.cy + 85], [TABLE.cx, TABLE.cy],
+                      [440, TABLE.cy - 85], [440, TABLE.cy + 85],
+                      [660, TABLE.cy], [190, TABLE.cy]];
   for (const [x, y] of candidates) if (validCueSpot(s, x, y)) return { x, y };
   for (let x = TABLE.left + 40; x < TABLE.right - 40; x += 18)
     for (let y = TABLE.top + 40; y < TABLE.bottom - 40; y += 18)
       if (validCueSpot(s, x, y)) return { x, y };
-  return { x: 262, y: TABLE.cy };
+  return { x: TABLE.cueX, y: TABLE.cy };
 }
 
 // ---------- Physics (fixed substeps; caller passes small dt) ----------
@@ -444,7 +454,7 @@ function stepPhysics(s, dt, events) {
 
 function shoot(s, angle, power, spin) {
   const cue = cueBall(s);
-  const speed = 170 + (clamp(power, 0, 100) / 100) * 1180;
+  const speed = 180 + (clamp(power, 0, 100) / 100) * 1280; // longer table, same feel
   cue.vx = Math.cos(angle) * speed;
   cue.vy = Math.sin(angle) * speed;
   const sp = spin && typeof spin === 'object' ? spin : {};
@@ -474,7 +484,7 @@ function shoot(s, angle, power, spin) {
 // ---------- Rules: evaluate a settled shot ----------
 function respot8(s) {
   const eight = s.balls[8];
-  const spots = [[712 + 2 * BALL_R * 1.74, TABLE.cy], [712, TABLE.cy], [TABLE.cx, TABLE.cy]];
+  const spots = [[TABLE.apexX + 2 * BALL_R * 1.74, TABLE.cy], [TABLE.apexX, TABLE.cy], [TABLE.cx, TABLE.cy]];
   let placed = false;
   for (const [x, y] of spots) {
     const blocked = s.balls.some(b => b.id !== 8 && b.active &&
@@ -852,7 +862,7 @@ if (typeof document !== 'undefined') {
 
   function resetAimToRack() {
     const cue = cueBall(state);
-    const target = state.isBreak ? { x: 712, y: TABLE.cy }
+    const target = state.isBreak ? { x: TABLE.apexX, y: TABLE.cy }
       : (state.balls.find(b => b.active && b.id !== 0) || { x: TABLE.cx, y: TABLE.cy });
     aimAngle = Math.atan2(target.y - cue.y, target.x - cue.x);
   }
@@ -993,9 +1003,9 @@ if (typeof document !== 'undefined') {
   }
 
   // ----- rendering -----
-  // Fixed logical table coordinates (1000x560); rendering letterboxes the
+  // Fixed logical table coordinates (1120x540); rendering letterboxes the
   // table into the full viewport so it is as large as possible, undistorted.
-  let view = makeView(1000, 560, 1);
+  let view = makeView(TABLE.w, TABLE.h, 1);
   // Crisp standard look: render up to 3x device pixels, stepping down a
   // tier only if frames run consistently slow (see frame loop).
   let renderDpr = initialDprTier(window.devicePixelRatio || 1);
@@ -1019,7 +1029,7 @@ if (typeof document !== 'undefined') {
     view.ox = (canvas.width - dw * view.scale) / 2;
     view.oy = (canvas.height - dh * view.scale) / 2;
   }
-  function updateOrientationUI() { resize(); }
+  function updateOrientationUI() { resize(); syncRotateOverlay(); }
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', () => setTimeout(resize, 60));
   document.addEventListener('fullscreenchange', () => setTimeout(resize, 60));
@@ -1084,7 +1094,7 @@ if (typeof document !== 'undefined') {
     ctx.fillStyle = spot; ctx.fill();
     if (p.z > 0.34) { // number readable only when reasonably facing us
       ctx.fillStyle = '#141414';
-      ctx.font = '800 ' + (b.id > 9 ? 10.5 : 12.5) + 'px system-ui';
+      ctx.font = '800 ' + (b.id > 9 ? 11.5 : 13.5) + 'px system-ui';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.save(); ctx.scale(squash, 1); ctx.fillText(String(b.id), 0, 0.5); ctx.restore();
     }
@@ -1249,21 +1259,21 @@ if (typeof document !== 'undefined') {
     const felt = ctx.createRadialGradient(TABLE.cx, TABLE.cy, 60, TABLE.cx, TABLE.cy, 640);
     felt.addColorStop(0, theme.felt[0]); felt.addColorStop(0.55, theme.felt[1]); felt.addColorStop(1, theme.felt[2]);
     ctx.fillStyle = felt;
-    ctx.beginPath(); ctx.roundRect(TABLE.left - 26, TABLE.top - 26,
-      TABLE.right - TABLE.left + 52, TABLE.bottom - TABLE.top + 52, 22); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(TABLE.left - 24, TABLE.top - 24,
+      TABLE.right - TABLE.left + 48, TABLE.bottom - TABLE.top + 48, 20); ctx.fill();
     ctx.save();
-    ctx.beginPath(); ctx.roundRect(TABLE.left - 26, TABLE.top - 26,
-      TABLE.right - TABLE.left + 52, TABLE.bottom - TABLE.top + 52, 22); ctx.clip();
+    ctx.beginPath(); ctx.roundRect(TABLE.left - 24, TABLE.top - 24,
+      TABLE.right - TABLE.left + 48, TABLE.bottom - TABLE.top + 48, 20); ctx.clip();
     const feltTex = feltPattern(theme);
     if (feltTex) {
       ctx.fillStyle = feltTex;
-      ctx.fillRect(TABLE.left - 26, TABLE.top - 26,
-        TABLE.right - TABLE.left + 52, TABLE.bottom - TABLE.top + 52);
+      ctx.fillRect(TABLE.left - 24, TABLE.top - 24,
+        TABLE.right - TABLE.left + 48, TABLE.bottom - TABLE.top + 48);
     }
     // brushed-cloth sheen bands (nap direction), very subtle
     ctx.strokeStyle = 'rgba(255,255,255,.028)'; ctx.lineWidth = 9;
     for (let x = TABLE.left - 40; x < TABLE.right + 60; x += 92) {
-      ctx.beginPath(); ctx.moveTo(x, TABLE.top - 26); ctx.lineTo(x + 30, TABLE.bottom + 26); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x, TABLE.top - 24); ctx.lineTo(x + 30, TABLE.bottom + 24); ctx.stroke();
     }
     ctx.beginPath(); ctx.arc(TABLE.cx, TABLE.cy, 86, 0, Math.PI * 2);
     ctx.strokeStyle = theme.accent; ctx.globalAlpha = 0.28; ctx.lineWidth = 3; ctx.stroke();
@@ -1290,9 +1300,9 @@ if (typeof document !== 'undefined') {
       TABLE.right - TABLE.left + 40, TABLE.bottom - TABLE.top + 40, 18); ctx.stroke();
     // head string + spots
     ctx.strokeStyle = 'rgba(255,233,187,.4)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(338, TABLE.top); ctx.lineTo(338, TABLE.bottom); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(TABLE.headX, TABLE.top); ctx.lineTo(TABLE.headX, TABLE.bottom); ctx.stroke();
     ctx.fillStyle = 'rgba(255,255,255,.5)';
-    for (const [x, y] of [[262, TABLE.cy], [712, TABLE.cy], [TABLE.cx, TABLE.cy]]) {
+    for (const [x, y] of [[TABLE.cueX, TABLE.cy], [TABLE.apexX, TABLE.cy], [TABLE.cx, TABLE.cy]]) {
       ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
     }
     // diamonds
@@ -1300,13 +1310,13 @@ if (typeof document !== 'undefined') {
     for (let i = 1; i < 8; i++) {
       if (i === 4) continue;
       const x = TABLE.left + (TABLE.right - TABLE.left) * i / 8;
-      for (const y of [30, TABLE.h - 30]) {
+      for (const y of [26, TABLE.h - 26]) {
         ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI / 4); ctx.fillRect(-5, -5, 10, 10); ctx.fillStyle='rgba(255,255,255,.85)'; ctx.fillRect(-3.4,-3.4,3,3); ctx.fillStyle=theme.diamond; ctx.restore();
       }
     }
     for (let i = 1; i < 4; i++) {
       const y = TABLE.top + (TABLE.bottom - TABLE.top) * i / 4;
-      for (const x of [30, TABLE.w - 30]) {
+      for (const x of [26, TABLE.w - 26]) {
         ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI / 4); ctx.fillRect(-5, -5, 10, 10); ctx.fillStyle='rgba(255,255,255,.85)'; ctx.fillRect(-3.4,-3.4,3,3); ctx.fillStyle=theme.diamond; ctx.restore();
       }
     }
@@ -1795,18 +1805,54 @@ if (typeof document !== 'undefined') {
       if (mode === 'local' && $('name1').value === 'Computer') $('name1').value = 'Player 2';
     });
   });
-  // Full-screen play in EITHER orientation: portrait gets the vertical
-  // table, landscape the horizontal one. No orientation lock is forced.
-  // Best-effort from tap handlers; unsupported browsers play windowed.
-  async function enterFullscreen() {
+  // Landscape-first opening (v8): the game opens/plays ROTATED (landscape),
+  // not flat. Browsers only allow fullscreen + orientation lock from a user
+  // gesture, so we attempt it on PLAY, on rematch/resume, and on the first
+  // tap anywhere while portrait. If the lock is blocked (iOS Safari, some
+  // in-app browsers), a friendly rotate overlay asks the player to turn the
+  // phone sideways; after an attempt they may also continue upright — the
+  // portrait vertical table remains as a fallback, never a hard block.
+  const isPortraitNow = () => (window.innerHeight || 0) > (window.innerWidth || 0);
+  const isTouchPhone = () => {
+    try {
+      return !window.matchMedia || window.matchMedia('(pointer: coarse)').matches;
+    } catch (e) { return true; }
+  };
+  let portraitFallback = false;   // player chose / settled for upright play
+  let landscapeTapTried = false;  // first-tap attempt already made
+  async function enterLandscape() {
     try {
       const el = document.documentElement;
       if (el && el.requestFullscreen && !document.fullscreenElement) {
         try { await el.requestFullscreen({ navigationUI: 'hide' }); }
         catch (e) { await el.requestFullscreen(); }
       }
-    } catch (e) { /* fullscreen blocked: play windowed */ }
-    setTimeout(resize, 80);
+    } catch (e) { /* fullscreen blocked: lock will fail too, overlay helps */ }
+    try {
+      if (screen.orientation && screen.orientation.lock)
+        await screen.orientation.lock('landscape');
+    } catch (e) { /* lock blocked: player rotates manually or plays upright */ }
+    setTimeout(() => { resize(); syncRotateOverlay(); }, 80);
+    setTimeout(syncRotateOverlay, 450); // rotation may land a beat later
+  }
+  function syncRotateOverlay() {
+    const el = $('rotateOverlay');
+    if (!el) return;
+    const show = isPortraitNow() && !portraitFallback && isTouchPhone();
+    el.classList.toggle('hidden', !show);
+    const sub = $('rotateSub');
+    if (sub) sub.textContent = isPlaying
+      ? 'The table is bigger sideways. Tap below and the game will rotate for you — or turn your phone.'
+      : '8 Ball Red opens sideways, like a real pool table. Tap below to rotate — or turn your phone.';
+  }
+  async function attemptLandscapeFromTap() {
+    landscapeTapTried = true;
+    await enterLandscape();
+    // Give the rotation a moment; if still upright, don't trap the player:
+    // hide the overlay and let them play portrait as the fallback.
+    setTimeout(() => {
+      if (isPortraitNow()) { portraitFallback = true; syncRotateOverlay(); resize(); }
+    }, 600);
   }
   function exitFullscreenLandscape() {
     try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
@@ -1819,6 +1865,7 @@ if (typeof document !== 'undefined') {
   }
   function showGame() {
     isPlaying = true;
+    syncRotateOverlay();
     document.body.classList.add('playing');
     $('menuScreen').classList.add('hidden');
     $('gameScreen').classList.remove('hidden');
@@ -1836,12 +1883,13 @@ if (typeof document !== 'undefined') {
     exitFullscreenLandscape();
     syncMenuStats();
     updateOrientationUI();
+    syncRotateOverlay();
   }
   $('playBtn').addEventListener('click', () => {
     if (mode !== 'online') onlineRole = null;
     onlinePanelOpen = mode === 'online';
     showGame();
-    enterFullscreen(); // inside the tap gesture
+    enterLandscape(); // inside the tap gesture: fullscreen + rotate to landscape
     newGame(false);
     updateUI();
     if (mode === 'online' && typeof Peer === 'undefined')
@@ -1853,11 +1901,11 @@ if (typeof document !== 'undefined') {
   $('pauseBtn').addEventListener('click', () => { $('pauseOverlay').classList.remove('hidden'); syncCuePicker(); });
   $('resumeBtn').addEventListener('click', () => {
     $('pauseOverlay').classList.add('hidden');
-    enterFullscreen();
+    enterLandscape();
   });
   $('onlineBtn').addEventListener('click', () => { onlinePanelOpen = !onlinePanelOpen; updateUI(); });
   $('closeOnlineBtn').addEventListener('click', () => { onlinePanelOpen = false; updateUI(); });
-  $('pauseNewBtn').addEventListener('click', () => { $('pauseOverlay').classList.add('hidden'); newGame(false); });
+  $('pauseNewBtn').addEventListener('click', () => { $('pauseOverlay').classList.add('hidden'); enterLandscape(); newGame(false); });
   $('pauseRematchBtn').addEventListener('click', () => { $('pauseOverlay').classList.add('hidden'); $('rematchBtn').click(); });
   $('pauseMenuBtn').addEventListener('click', showMenu);
   // stop pull-to-refresh / pinch-zoom gestures stealing shots during play
@@ -1874,6 +1922,7 @@ if (typeof document !== 'undefined') {
       setOnlineStatus('Ask the room host to start the rematch.');
       return;
     }
+    enterLandscape(); // rematch tap: re-assert landscape
     newGame(true);
   });
   for (const id of ['name0', 'name1']) $(id).addEventListener('change', () => newGame(true));
@@ -1927,7 +1976,7 @@ if (typeof document !== 'undefined') {
     if (!best) best = { angle: 0, power: 50 };
     best.angle += (Math.random() + Math.random() - 1) * ai.error; // difficulty aim error
     best.power = clamp(best.power + (Math.random() * 2 - 1) * ai.powerJitter, 18, 96);
-    if (state.isBreak) { best.angle = Math.atan2(TABLE.cy - cue.y, 712 - cue.x) + (Math.random() - 0.5) * 0.03; best.power = 92; }
+    if (state.isBreak) { best.angle = Math.atan2(TABLE.cy - cue.y, TABLE.apexX - cue.x) + (Math.random() - 0.5) * 0.03; best.power = 92; }
     return best;
   }
   function maybeAITurn() {
@@ -2160,12 +2209,37 @@ if (typeof document !== 'undefined') {
   // service worker (versioned cache; guarded so file:// and old browsers never crash)
   if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js?v=7').catch(() => { /* offline cache is optional */ });
+      navigator.serviceWorker.register('sw.js?v=8').catch(() => { /* offline cache is optional */ });
     });
   }
 
+  // Rotate overlay: tap = attempt fullscreen+landscape lock; if the phone
+  // stays upright (lock blocked), play continues portrait as fallback.
+  const rotateOverlayEl = $('rotateOverlay');
+  if (rotateOverlayEl) {
+    rotateOverlayEl.addEventListener('click', (ev) => {
+      if (ev.target && ev.target.id === 'rotateContinueBtn') return;
+      attemptLandscapeFromTap();
+    });
+  }
+  const rotateContinueBtn = $('rotateContinueBtn');
+  if (rotateContinueBtn) rotateContinueBtn.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    portraitFallback = true;
+    landscapeTapTried = true;
+    syncRotateOverlay(); resize();
+  });
+  // First tap anywhere while portrait also attempts the rotation (gesture
+  // requirement), unless the player already chose upright play.
+  document.addEventListener('pointerdown', (ev) => {
+    if (landscapeTapTried || portraitFallback || !isPortraitNow() || !isTouchPhone()) return;
+    if (ev.target && ev.target.id === 'rotateContinueBtn') return;
+    attemptLandscapeFromTap();
+  });
+
   // ----- init -----
   syncMenuStats(); syncPowerUI(); syncSpinUI(); syncMuteUI();
+  syncRotateOverlay();
   newGame(false);
   resize();
   requestAnimationFrame(frame);

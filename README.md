@@ -51,12 +51,28 @@ Every table is an original design with its own felt, rails, accent, and centre e
 | Fujairah Coast | Ocean-blue felt, coral accents |
 | Ras Al Khaimah Peaks | Slate felt, amber accents |
 
-## Full-screen play — portrait or landscape 📱
+## Opens in landscape, bigger table 📱
 
-Tapping **PLAY** asks the browser for **full screen** (no orientation is forced), and
-the game adapts to how you hold the phone. There is no page scrolling during play.
+8 Ball Red **opens rotated (landscape)**, like a real pool table — not flat/upright.
+The installed app declares landscape orientation, and tapping **PLAY** (or your first
+tap, or Rematch) asks the browser for **full screen + landscape lock**. Browsers only
+allow that from a tap, so if you open it upright you'll see a friendly **"Rotate your
+phone"** prompt: tap it and the game rotates for you. If your browser blocks rotation
+(notably iOS Safari), just turn the phone sideways yourself — or tap **Continue
+upright** and play portrait as a fallback; you're never locked out. There is no page
+scrolling during play, and the menu is laid out compactly for landscape too.
 
-- **Portrait (upright):** the table stands **vertical**, filling the screen height —
+The table itself is **bigger** (v8): the logical table was widened to a
+phone-landscape shape (1120×540) with thinner rails, so in landscape it fills about
+**96% of a wide phone's width at full height** (was ~82%), and the balls are bigger
+with it. Player cards, trays, spin, aiming wheel, and the shooting cue are compact
+translucent overlays kept clear of the pockets.
+
+- **Landscape (sideways, the default):** the bigger table fills the whole screen
+  horizontally, with the **shooting cue stick** on the **far-right edge** (pull down,
+  release to shoot), the **aiming wheel** just to its left, spin bottom-left, compact
+  player cards with ball trays on top, and pause/mute on the left edge.
+- **Portrait (upright fallback):** the table stands **vertical**, filling the screen height —
   rack at the top, cue ball at the bottom. Both player cards and their **ball trays**
   (solids 1–7 on one card, stripes 9–15 on the other; pocketed balls dimmed, an
   8-ball badge when a player is on the 8) run down the **right side**, beside the
@@ -66,9 +82,6 @@ the game adapts to how you hold the phone. There is no page scrolling during pla
   **fine-aim ruler** sits along the **bottom** between the spin ball and the 🎱 Cue
   button, and pocketed balls collect in a channel above it. There is **no shoot
   button** and no power bar across the top.
-- **Landscape (sideways):** the table fills the whole screen horizontally, with the
-  **shooting cue stick** on the **far-right edge** (pull down, release to shoot), the
-  **aiming wheel** just to its left, spin bottom-left, and compact player cards on top.
 - Rotating mid-game just re-renders the same game in the other layout — physics,
   scores, and turn are untouched.
 - **Wrong-ball warning:** while aiming, if your first contact would be a foul
@@ -76,9 +89,10 @@ the game adapts to how you hold the phone. There is no page scrolling during pla
   the guide line turns red, a ⛔ marker appears on that ball, and a "Wrong ball"
   label shows. It warns only — shooting anyway still fouls. When groups are assigned,
   a big **"You are Solids!" / "You are Stripes!"** announcement plays.
-- Some browsers block full-screen (notably **iOS Safari**). The game still works in
-  either orientation; installing it as an app (below) gives the cleanest full-screen
-  experience. Leaving to the menu exits full-screen.
+- Some browsers block full-screen/rotation (notably **iOS Safari**). The game still
+  works either way — rotate manually for the big landscape table, or play upright;
+  installing it as an app (below) gives the cleanest landscape full-screen experience.
+  Leaving to the menu exits full-screen and unlocks rotation.
 
 ## Real rolling balls & screen quality 🎱✨
 
@@ -112,8 +126,8 @@ for every cue, so play stays fair.
 8 Ball Red is a **PWA** (installable web app): open the Pages link, then either tap
 **Install 8 Ball Red app** if the button appears, or use the browser menu →
 **Add to Home Screen**. It then opens full-screen from its own icon and works offline
-for local modes (online still needs internet). The installed app works in **either orientation** — portrait vertical table or landscape. Updates arrive automatically when a new version is published —
-assets are versioned (`?v=7`) so phones don't mix old and new files.
+for local modes (online still needs internet). The installed app **opens in landscape** (the big-table view); upright portrait play remains as a fallback. Updates arrive automatically when a new version is published —
+assets are versioned (`?v=8`) so phones don't mix old and new files.
 
 A Play Store / App Store listing is a later step: it needs a developer account
 (and store review), then wrapping this same web game. The PWA is the free first step.
@@ -146,7 +160,7 @@ A Play Store / App Store listing is a later step: it needs a developer account
 - **Ball in hand** after a foul (and for the break): drag the cue ball to a free spot —
   behind the line on the break — then tap **Place ball here**.
 - 🔊/🔇 (menu and in-game) toggles click/pocket sounds (generated in the browser, no audio files).
-- **⏸ pause** (top-right) opens the cue rack, Rematch/New game/Menu, and rules without leaving the table.
+- **⏸ pause** (left edge in landscape, top-right in portrait) opens the cue rack, Rematch/New game/Menu, and rules without leaving the table.
 - The gold bar under the active player's card is a gentle 30-second turn timer —
   visual only, no penalty when it fills.
 
@@ -169,7 +183,7 @@ A Play Store / App Store listing is a later step: it needs a developer account
 **Full-screen troubleshooting:** if PLAY doesn't go full-screen, your browser is
 blocking it (common on iOS Safari and inside some in-app browsers). Open the link in
 Chrome/Samsung Internet, or install the app to the home screen for chrome-free play
-in either orientation. The game itself is identical either way; only browser bars differ.
+sideways for the big landscape table. The game itself is identical either way; only browser bars differ.
 
 ## Online beta — honest limitation
 
@@ -202,14 +216,14 @@ That needs an account and a little setup. Until it exists, Auto Match stays a di
 ## Files
 
 - `index.html` — home menu (modes, difficulty, city-table + cue pickers) + full-screen game screen
-- `styles.css` — original red/black/gold styling; menu portrait-friendly, game full-screen portrait/landscape overlays
+- `styles.css` — original red/black/gold styling; landscape-first menu + game, compact translucent HUD overlays, portrait fallback layout
 - `game.js` — physics with real rolling/spinning balls (3D orientation, spin-down settle), pull-and-release shooting, adaptive high-resolution rendering, rules incl. scratch system, city tables,
   changeable cues, aiming wheel, fullscreen/orientation handling, difficulty AI, sound,
   effects, online beta, install prompt
 - `manifest.webmanifest` + `icon.svg` + `sw.js` — installable PWA with versioned offline cache
 - `.nojekyll` — tells GitHub Pages to serve the files as-is
 
-Assets are cache-busted with a version query (`styles.css?v=7`, `game.js?v=7`).
+Assets are cache-busted with a version query (`styles.css?v=8`, `game.js?v=8`).
 **When publishing a new version, bump the version** in `index.html` and `sw.js`
 (`CACHE_VERSION`) together, so phones never mix a new page with stale styling.
 
