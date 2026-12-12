@@ -1,5 +1,5 @@
 'use strict';
-/* 8-Ball Pool Friends — plain JS, no build step.
+/* 8 Ball Red — original design, plain JS, no build step.
    Pure game logic (rack, physics, rules, message validation) is kept
    separate from DOM code so it can be unit-tested under Node. */
 
@@ -55,7 +55,8 @@ function createGameState(names) {
     message: '',
     names: [String(names && names[0] || 'Player 1').slice(0, 16),
             String(names && names[1] || 'Player 2').slice(0, 16)],
-    shot: null                  // {firstContact, pocketed:[], scratch, wasBreak, clearedBefore}
+    shot: null,                 // {firstContact, pocketed:[], scratch, wasBreak, clearedBefore}
+    spin: { x: 0, y: 0, dirX: 1, dirY: 0, applied: true } // simplified english
   };
 }
 
@@ -104,7 +105,7 @@ function stepPhysics(s, dt, events) {
     for (const p of POCKETS) {
       if (Math.hypot(b.x - p.x, b.y - p.y) < p.r - 3) {
         b.active = false; b.vx = 0; b.vy = 0;
-        if (events) events.push({ type: 'pocket', id: b.id });
+        if (events) events.push({ type: 'pocket', id: b.id, x: p.x, y: p.y });
         if (s.shot) {
           if (b.id === 0) s.shot.scratch = true;
           else s.shot.pocketed.push(b.id);
@@ -113,14 +114,21 @@ function stepPhysics(s, dt, events) {
       }
     }
   }
-  // Cushions
+  // Cushions (cue-ball side spin kicks tangentially, then decays)
   for (const b of s.balls) {
     if (!b.active) continue;
-    if (b.x < TABLE.left + BALL_R)  { b.x = TABLE.left + BALL_R;  b.vx =  Math.abs(b.vx) * 0.82; if (events && Math.abs(b.vx) > 60) events.push({ type: 'rail' }); }
-    if (b.x > TABLE.right - BALL_R) { b.x = TABLE.right - BALL_R; b.vx = -Math.abs(b.vx) * 0.82; if (events && Math.abs(b.vx) > 60) events.push({ type: 'rail' }); }
-    if (b.y < TABLE.top + BALL_R)   { b.y = TABLE.top + BALL_R;   b.vy =  Math.abs(b.vy) * 0.82; if (events && Math.abs(b.vy) > 60) events.push({ type: 'rail' }); }
-    if (b.y > TABLE.bottom - BALL_R){ b.y = TABLE.bottom - BALL_R;b.vy = -Math.abs(b.vy) * 0.82; if (events && Math.abs(b.vy) > 60) events.push({ type: 'rail' }); }
+    const kick = (axis) => {
+      if (b.id !== 0 || !s.spin || !s.spin.x) return;
+      const amount = clamp(s.spin.x, -1, 1) * 95;
+      if (axis === 'x') b.vy += amount; else b.vx -= amount;
+      s.spin.x *= 0.45;
+    };
+    if (b.x < TABLE.left + BALL_R)  { b.x = TABLE.left + BALL_R;  b.vx =  Math.abs(b.vx) * 0.82; kick('x'); if (events && Math.abs(b.vx) > 60) events.push({ type: 'rail' }); }
+    if (b.x > TABLE.right - BALL_R) { b.x = TABLE.right - BALL_R; b.vx = -Math.abs(b.vx) * 0.82; kick('x'); if (events && Math.abs(b.vx) > 60) events.push({ type: 'rail' }); }
+    if (b.y < TABLE.top + BALL_R)   { b.y = TABLE.top + BALL_R;   b.vy =  Math.abs(b.vy) * 0.82; kick('y'); if (events && Math.abs(b.vy) > 60) events.push({ type: 'rail' }); }
+    if (b.y > TABLE.bottom - BALL_R){ b.y = TABLE.bottom - BALL_R;b.vy = -Math.abs(b.vy) * 0.82; kick('y'); if (events && Math.abs(b.vy) > 60) events.push({ type: 'rail' }); }
   }
+  if (s.spin) { s.spin.x *= Math.exp(-0.35 * dt); s.spin.y *= Math.exp(-0.12 * dt); }
   // Ball-ball collisions (equal mass, near-elastic)
   for (let i = 0; i < s.balls.length; i++) {
     const a = s.balls[i]; if (!a.active) continue;
@@ -141,10 +149,18 @@ function stepPhysics(s, dt, events) {
           const impulse = -along * 0.97;
           a.vx -= impulse * nx; a.vy -= impulse * ny;
           b.vx += impulse * nx; b.vy += impulse * ny;
-          if (events) events.push({ type: 'click', strength: clamp(-along / 900, 0, 1) });
+          if (events) events.push({ type: 'click', strength: clamp(-along / 900, 0, 1), x: (a.x+b.x)/2, y: (a.y+b.y)/2 });
           if (s.shot && s.shot.firstContact === null) {
             if (a.id === 0) s.shot.firstContact = b.id;
             else if (b.id === 0) s.shot.firstContact = a.id;
+          }
+          // Simplified follow/draw: once, on first cue-ball contact.
+          if ((a.id === 0 || b.id === 0) && s.spin && !s.spin.applied) {
+            s.spin.applied = true;
+            const cue = a.id === 0 ? a : b;
+            const amt = clamp(s.spin.y, -1, 1) * 330;
+            cue.vx += s.spin.dirX * amt;
+            cue.vy += s.spin.dirY * amt;
           }
         }
       }
@@ -152,11 +168,17 @@ function stepPhysics(s, dt, events) {
   }
 }
 
-function shoot(s, angle, power) {
+function shoot(s, angle, power, spin) {
   const cue = cueBall(s);
   const speed = 170 + (clamp(power, 0, 100) / 100) * 1180;
   cue.vx = Math.cos(angle) * speed;
   cue.vy = Math.sin(angle) * speed;
+  const sp = spin && typeof spin === 'object' ? spin : {};
+  s.spin = {
+    x: isNum(sp.x, -1, 1) ? sp.x : 0,
+    y: isNum(sp.y, -1, 1) ? sp.y : 0,
+    dirX: Math.cos(angle), dirY: Math.sin(angle), applied: false
+  };
   s.shot = {
     firstContact: null, pocketed: [], scratch: false,
     wasBreak: s.isBreak,
@@ -268,12 +290,18 @@ function foulTurn(s, reason) {
 
 // ---------- Online message validation ----------
 function isNum(v, lo, hi) { return typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi; }
+function validSpin(m) { // spin optional for older clients, but strictly bounded if present
+  return (m.spinX === undefined || isNum(m.spinX, -1, 1)) &&
+         (m.spinY === undefined || isNum(m.spinY, -1, 1));
+}
+const spinFromMsg = (m) => ({ x: isNum(m.spinX, -1, 1) ? m.spinX : 0,
+                              y: isNum(m.spinY, -1, 1) ? m.spinY : 0 });
 function validateMessage(m) {
   if (!m || typeof m !== 'object' || typeof m.type !== 'string') return false;
   switch (m.type) {
     case 'hello':  return typeof m.name === 'string' && m.name.length <= 16;
-    case 'aim':    return isNum(m.angle, -Math.PI * 2, Math.PI * 2) && isNum(m.power, 0, 100);
-    case 'shoot':  return isNum(m.angle, -Math.PI * 2, Math.PI * 2) && isNum(m.power, 0, 100);
+    case 'aim':    return isNum(m.angle, -Math.PI * 2, Math.PI * 2) && isNum(m.power, 0, 100) && validSpin(m);
+    case 'shoot':  return isNum(m.angle, -Math.PI * 2, Math.PI * 2) && isNum(m.power, 0, 100) && validSpin(m);
     case 'place':  return isNum(m.x, TABLE.left, TABLE.right) && isNum(m.y, TABLE.top, TABLE.bottom);
     case 'welcome': return typeof m.name === 'string' && m.name.length <= 16;
     case 'state':  return !!m.state && Array.isArray(m.state.balls) && m.state.balls.length === 16 &&
@@ -281,7 +309,7 @@ function validateMessage(m) {
                                                    typeof b.active === 'boolean') &&
                           (m.state.turn === 0 || m.state.turn === 1) &&
                           typeof m.state.phase === 'string';
-    case 'shot':   return isNum(m.angle, -Math.PI * 2, Math.PI * 2) && isNum(m.power, 0, 100) &&
+    case 'shot':   return isNum(m.angle, -Math.PI * 2, Math.PI * 2) && isNum(m.power, 0, 100) && validSpin(m) &&
                           isNum(m.cueX, TABLE.left, TABLE.right) && isNum(m.cueY, TABLE.top, TABLE.bottom);
     default: return false;
   }
@@ -319,7 +347,15 @@ if (typeof document !== 'undefined') {
   let state = createGameState(['Player 1', 'Player 2']);
   let scores = [0, 0];
   let aimAngle = 0, power = 55;
-  let mode = 'local';           // local | ai | online
+  let spin = { x: 0, y: 0 };
+  let effects = [], striking = null, toastTimer = null, lastToastMsg = '';
+  let turnKey = '', turnStartedAt = Date.now();
+  let lifetime = { wins: 0, games: 0 };
+  try { const saved = JSON.parse(localStorage.getItem('8ballred') || 'null');
+        if (saved && Number.isInteger(saved.wins) && Number.isInteger(saved.games)) lifetime = saved; } catch (e) {}
+  function saveLifetime() { try { localStorage.setItem('8ballred', JSON.stringify(lifetime)); } catch (e) {} }
+  function syncMenuStats() { $('menuWins').textContent = lifetime.wins; $('menuGames').textContent = lifetime.games; }
+  let mode = 'online';          // local | ai | online (menu default)
   let onlineRole = null;        // 'host' | 'guest' | null
   let peer = null, conn = null, onlineConnected = false;
   let aiTimer = null, lastAimSent = 0, guestAim = null, guestShotSent = false;
@@ -348,6 +384,18 @@ if (typeof document !== 'undefined') {
     (onlineRole === 'guest' && state.turn === 1);
   const humanTurn = () => myTurnOnline() && !(mode === 'ai' && state.turn === 1);
   function setOnlineStatus(t) { $('onlineStatus').textContent = t; }
+  function syncPowerUI() {
+    const pct = clamp(power, 0, 100);
+    $('powerFill').style.height = pct + '%';
+    $('powerKnob').style.bottom = pct + '%';
+    $('powerBar').setAttribute('aria-valuenow', String(Math.round(pct)));
+    $('powerValue').textContent = Math.round(pct) + '%';
+  }
+  function syncSpinUI() {
+    const dot = $('spinDot');
+    dot.style.left = (50 + spin.x * 36) + '%';
+    dot.style.top = (50 - spin.y * 36) + '%';
+  }
 
   function resetAimToRack() {
     const cue = cueBall(state);
@@ -362,7 +410,8 @@ if (typeof document !== 'undefined') {
     if (mode === 'online' && onlineRole === 'guest') names.reverse();
     state = createGameState(names);
     if (!keepScores) scores = [0, 0];
-    guestAim = null;
+    guestAim = null; spin = { x: 0, y: 0 }; effects = []; striking = null;
+    syncSpinUI(); syncPowerUI();
     resetAimToRack();
     state.message = state.isBreak ? 'Place the cue ball behind the line, then break!' : '';
     updateUI();
@@ -384,8 +433,12 @@ if (typeof document !== 'undefined') {
   function updateUI() {
     $('nameLabel0').textContent = state.names[0];
     $('nameLabel1').textContent = state.names[1];
-    $('wins0').textContent = scores[0] + (scores[0] === 1 ? ' win' : ' wins');
-    $('wins1').textContent = scores[1] + (scores[1] === 1 ? ' win' : ' wins');
+    $('wins0').textContent = '🏆 ' + scores[0];
+    $('wins1').textContent = '🏆 ' + scores[1];
+    for (const p of [0, 1]) {
+      const initials = state.names[p].trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'P' + (p + 1);
+      $('avatar' + p).textContent = initials;
+    }
     for (const p of [0, 1]) {
       $('card' + p).classList.toggle('active', state.turn === p && state.phase !== 'gameOver');
       $('group' + p).textContent = state.groups[p]
@@ -403,7 +456,25 @@ if (typeof document !== 'undefined') {
       (mode === 'online' && !myTurnOnline() ? ' (waiting for friend…)' : '');
     $('message').textContent = state.message || '';
     $('powerValue').textContent = Math.round(power) + '%';
-    $('shootBtn').disabled = !(state.phase === 'aim' && humanTurn() && !guestShotSent);
+    $('shootBtn').disabled = !(state.phase === 'aim' && humanTurn() && !guestShotSent && !striking);
+    // win overlay + foul toast
+    const over = state.phase === 'gameOver' && state.winner !== null;
+    $('winOverlay').classList.toggle('hidden', !over);
+    if (over) {
+      $('winTitle').textContent = state.names[state.winner] + ' wins!';
+      $('winSub').textContent = state.message || '';
+    }
+    if (state.message && state.message !== lastToastMsg &&
+        /foul|scratch/i.test(state.message) && state.phase !== 'gameOver') {
+      lastToastMsg = state.message;
+      const toast = $('toast');
+      toast.textContent = '⚠️ ' + state.message;
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.add('hidden'), 2600);
+    }
+    const key = state.turn + '|' + state.phase + '|' + (state.isBreak ? 'b' : '');
+    if (key !== turnKey) { turnKey = key; turnStartedAt = Date.now(); }
     $('placeBtn').classList.toggle('hidden', !(state.phase === 'ballInHand' && humanTurn()));
     $('onlinePanel').classList.toggle('hidden', mode !== 'online');
   }
@@ -464,31 +535,75 @@ if (typeof document !== 'undefined') {
       ctx.beginPath(); ctx.arc(b.x + 5, b.y - 4, 2.2, 0, Math.PI * 2);
       ctx.fillStyle = '#d92b2b'; ctx.fill();
     }
+    // glossy specular highlight
+    const hl = ctx.createRadialGradient(b.x - 5, b.y - 7, 0.5, b.x - 5, b.y - 7, 8);
+    hl.addColorStop(0, 'rgba(255,255,255,.95)'); hl.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.beginPath(); ctx.ellipse(b.x - 5, b.y - 7, 6.5, 4.2, -0.6, 0, Math.PI * 2);
+    ctx.fillStyle = hl; ctx.fill();
   }
 
   function draw() {
     const scale = canvas.width / TABLE.w;
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
-    // wood rail
-    const wood = ctx.createLinearGradient(0, 0, 0, TABLE.h);
-    wood.addColorStop(0, '#7c4a21'); wood.addColorStop(0.5, '#5d3413'); wood.addColorStop(1, '#7c4a21');
+    // dark stained rails with grain + gold pinstripe (original 8 Ball Red look)
+    const wood = ctx.createLinearGradient(0, 0, TABLE.w, TABLE.h);
+    wood.addColorStop(0, '#3a1408'); wood.addColorStop(0.35, '#1c0703');
+    wood.addColorStop(0.65, '#46200c'); wood.addColorStop(1, '#170502');
     ctx.fillStyle = wood;
-    ctx.beginPath(); ctx.roundRect(0, 0, TABLE.w, TABLE.h, 34); ctx.fill();
-    // felt
-    const felt = ctx.createRadialGradient(TABLE.cx, TABLE.cy, 80, TABLE.cx, TABLE.cy, 620);
-    felt.addColorStop(0, '#1d9e6b'); felt.addColorStop(1, '#0e6e45');
+    ctx.beginPath(); ctx.roundRect(0, 0, TABLE.w, TABLE.h, 38); ctx.fill();
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(0, 0, TABLE.w, TABLE.h, 38); ctx.clip();
+    ctx.strokeStyle = 'rgba(255,170,90,.10)'; ctx.lineWidth = 2;
+    for (let i = 0; i < 26; i++) { // wood grain streaks
+      const y = (i * 67) % TABLE.h, wob = Math.sin(i * 2.7) * 9;
+      ctx.beginPath(); ctx.moveTo(-20, y);
+      ctx.bezierCurveTo(300, y + wob, 700, y - wob, TABLE.w + 20, y + wob / 2); ctx.stroke();
+    }
+    const sheen = ctx.createLinearGradient(0, 0, 0, TABLE.h);
+    sheen.addColorStop(0, 'rgba(255,255,255,.14)'); sheen.addColorStop(0.25, 'rgba(255,255,255,0)');
+    sheen.addColorStop(1, 'rgba(0,0,0,.35)');
+    ctx.fillStyle = sheen; ctx.fillRect(0, 0, TABLE.w, TABLE.h);
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(242,183,5,.75)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(7, 7, TABLE.w - 14, TABLE.h - 14, 32); ctx.stroke();
+    // crimson felt with vignette + centre emblem
+    const felt = ctx.createRadialGradient(TABLE.cx, TABLE.cy, 60, TABLE.cx, TABLE.cy, 640);
+    felt.addColorStop(0, '#a30f2c'); felt.addColorStop(0.55, '#7d0a22'); felt.addColorStop(1, '#4d0514');
     ctx.fillStyle = felt;
     ctx.beginPath(); ctx.roundRect(TABLE.left - 26, TABLE.top - 26,
       TABLE.right - TABLE.left + 52, TABLE.bottom - TABLE.top + 52, 22); ctx.fill();
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(TABLE.left - 26, TABLE.top - 26,
+      TABLE.right - TABLE.left + 52, TABLE.bottom - TABLE.top + 52, 22); ctx.clip();
+    ctx.strokeStyle = 'rgba(255,255,255,.045)'; ctx.lineWidth = 1;
+    for (let x = TABLE.left - 20; x < TABLE.right + 20; x += 7) {
+      ctx.beginPath(); ctx.moveTo(x, TABLE.top - 26); ctx.lineTo(x + 14, TABLE.bottom + 26); ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(TABLE.cx, TABLE.cy, 86, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255,217,122,.20)'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,217,122,.16)';
+    ctx.font = '900 64px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('8', TABLE.cx, TABLE.cy + 3);
+    const vig = ctx.createRadialGradient(TABLE.cx, TABLE.cy, 240, TABLE.cx, TABLE.cy, 640);
+    vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(0,0,0,.42)');
+    ctx.fillStyle = vig; ctx.fillRect(0, 0, TABLE.w, TABLE.h);
+    ctx.restore();
+    // cushion faces
+    ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.roundRect(TABLE.left - 24, TABLE.top - 24,
+      TABLE.right - TABLE.left + 48, TABLE.bottom - TABLE.top + 48, 20); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,120,140,.35)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(TABLE.left - 20, TABLE.top - 20,
+      TABLE.right - TABLE.left + 40, TABLE.bottom - TABLE.top + 40, 18); ctx.stroke();
     // head string + spots
-    ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(255,233,187,.4)'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(338, TABLE.top); ctx.lineTo(338, TABLE.bottom); ctx.stroke();
     ctx.fillStyle = 'rgba(255,255,255,.5)';
     for (const [x, y] of [[262, TABLE.cy], [712, TABLE.cy], [TABLE.cx, TABLE.cy]]) {
       ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
     }
     // diamonds
-    ctx.fillStyle = '#f5e6c8';
+    ctx.fillStyle = '#f2b705';
     for (let i = 1; i < 8; i++) {
       if (i === 4) continue;
       const x = TABLE.left + (TABLE.right - TABLE.left) * i / 8;
@@ -504,9 +619,14 @@ if (typeof document !== 'undefined') {
     }
     // pockets
     for (const p of POCKETS) {
-      const pg = ctx.createRadialGradient(p.x, p.y, 2, p.x, p.y, p.r + 5);
-      pg.addColorStop(0, '#000'); pg.addColorStop(0.8, '#111'); pg.addColorStop(1, '#3a2a18');
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 9, 0, Math.PI * 2);
+      ctx.fillStyle = '#12060a'; ctx.fill();
+      ctx.strokeStyle = 'rgba(242,183,5,.8)'; ctx.lineWidth = 3; ctx.stroke();
+      const pg = ctx.createRadialGradient(p.x - 4, p.y - 5, 2, p.x, p.y, p.r + 4);
+      pg.addColorStop(0, '#2a2a2e'); pg.addColorStop(0.45, '#050505'); pg.addColorStop(1, '#000');
       ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 4, 0, Math.PI * 2); ctx.fillStyle = pg; ctx.fill();
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r - 5, Math.PI * 0.15, Math.PI * 0.85);
+      ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 3; ctx.stroke();
     }
 
     const showAim = state.phase === 'aim' && (humanTurn() || guestAim);
@@ -528,14 +648,29 @@ if (typeof document !== 'undefined') {
         ctx.beginPath(); ctx.moveTo(guide.hitBall.x, guide.hitBall.y);
         ctx.lineTo(guide.hitBall.x + tx / tl * 64, guide.hitBall.y + ty / tl * 64); ctx.stroke();
       }
-      // cue stick
-      const pull = 26 + power * 0.55;
-      const sx = guide.cue.x - guide.dx * (BALL_R + pull), sy = guide.cue.y - guide.dy * (BALL_R + pull);
-      const bx = guide.cue.x - guide.dx * (BALL_R + pull + 300), by = guide.cue.y - guide.dy * (BALL_R + pull + 300);
-      const stick = ctx.createLinearGradient(sx, sy, bx, by);
-      stick.addColorStop(0, '#e8c890'); stick.addColorStop(0.75, '#b07a3f'); stick.addColorStop(1, '#4a2c14');
-      ctx.strokeStyle = stick; ctx.lineWidth = 9; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(bx, by); ctx.stroke();
+      // detailed cue stick; pull-back grows with power, lunges on strike
+      let pull = 22 + power * 0.6;
+      if (striking) {
+        const t = clamp((performance.now() - striking.start) / 170, 0, 1);
+        pull = pull * (1 - t * t) + 2;
+      }
+      const at = (d) => [guide.cue.x - guide.dx * d, guide.cue.y - guide.dy * d];
+      const seg = (d1, d2, width, style) => {
+        const [x1, y1] = at(d1), [x2, y2] = at(d2);
+        ctx.strokeStyle = style; ctx.lineWidth = width; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      };
+      const base = BALL_R + pull;
+      seg(base + 6, base + 330, 13, 'rgba(0,0,0,.35)');            // shadow
+      seg(base, base + 12, 8, '#7ec8e3');                          // tip
+      seg(base + 10, base + 26, 9, '#f5efe0');                     // ferrule
+      const shaft = ctx.createLinearGradient(...at(base + 24), ...at(base + 210));
+      shaft.addColorStop(0, '#f0d2a0'); shaft.addColorStop(1, '#c08b4e');
+      seg(base + 24, base + 210, 10, shaft);                       // shaft
+      seg(base + 210, base + 222, 12, '#f2b705');                  // gold ring
+      seg(base + 222, base + 310, 13, '#2b0a12');                  // wrap
+      for (let d = base + 232; d < base + 306; d += 13) seg(d, d + 5, 13.5, '#d90429');
+      seg(base + 310, base + 326, 13, '#12060a');                  // butt cap
       ctx.restore();
     }
     if (state.phase === 'ballInHand') {
@@ -552,6 +687,17 @@ if (typeof document !== 'undefined') {
       ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fill();
     }
     for (const b of state.balls) if (b.active) drawBall(b);
+    // juice: pocket rings + impact flashes
+    const now = performance.now();
+    effects = effects.filter(e => now - e.t < e.life);
+    for (const e of effects) {
+      const k = (now - e.t) / e.life;
+      ctx.save();
+      ctx.globalAlpha = (1 - k) * 0.9;
+      ctx.strokeStyle = e.color; ctx.lineWidth = 4 * (1 - k) + 1;
+      ctx.beginPath(); ctx.arc(e.x, e.y, 10 + k * e.size, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
   }
 
   // ----- game loop -----
@@ -568,8 +714,15 @@ if (typeof document !== 'undefined') {
         const events = [];
         stepPhysics(state, step, events);
         for (const e of events) {
-          if (e.type === 'click' && e.strength > 0.03) sndClick(e.strength);
-          else if (e.type === 'pocket') sndPocket();
+          if (e.type === 'click' && e.strength > 0.03) {
+            sndClick(e.strength);
+            if (e.strength > 0.45 && effects.length < 14)
+              effects.push({ x: e.x, y: e.y, t: performance.now(), life: 320, size: 34, color: '#ffd97a' });
+          }
+          else if (e.type === 'pocket') {
+            sndPocket();
+            effects.push({ x: e.x, y: e.y, t: performance.now(), life: 620, size: 58, color: e.id === 0 ? '#ffffff' : '#ff4d63' });
+          }
           else if (e.type === 'rail') sndRail();
         }
         accumulator -= step;
@@ -577,12 +730,25 @@ if (typeof document !== 'undefined') {
       }
       if (!ballsMoving(state) && state.phase === 'moving') onShotSettled();
     }
+    // visual turn timer (30s, no penalty — just a gentle guide)
+    const elapsed = (Date.now() - turnStartedAt) / 30000;
+    for (const pl of [0, 1]) {
+      const el = $('timer' + pl);
+      if (el) el.style.width = (state.turn === pl && state.phase !== 'gameOver' && state.phase !== 'moving')
+        ? Math.min(100, elapsed * 100) + '%' : '0%';
+    }
     draw();
   }
 
   function onShotSettled() {
     const result = evaluateShot(state);
-    if (result.type === 'gameOver') scores[state.winner]++;
+    if (result.type === 'gameOver') {
+      scores[state.winner]++;
+      lifetime.games++;
+      const myIndex = (mode === 'online' && onlineRole === 'guest') ? 1 : 0;
+      if (state.winner === myIndex) lifetime.wins++;
+      saveLifetime(); syncMenuStats();
+    }
     guestAim = null;
     if (state.phase === 'aim') resetAimToRack();
     updateUI();
@@ -590,14 +756,21 @@ if (typeof document !== 'undefined') {
     maybeAITurn();
   }
 
-  function doShoot(angle, pow) {
-    if (state.phase !== 'aim') return;
+  function doShoot(angle, pow, sp) {
+    if (state.phase !== 'aim' || striking) return;
+    const useSpin = sp || spin;
     if (mode === 'online' && onlineRole === 'host' && onlineConnected) {
       const cue = cueBall(state);
-      send({ type: 'shot', angle, power: pow, cueX: cue.x, cueY: cue.y });
+      send({ type: 'shot', angle, power: pow, spinX: useSpin.x, spinY: useSpin.y, cueX: cue.x, cueY: cue.y });
     }
-    shoot(state, angle, pow);
+    striking = { start: performance.now() };
     updateUI();
+    setTimeout(() => {
+      striking = null;
+      if (state.phase === 'aim') shoot(state, angle, pow, useSpin);
+      spin = { x: 0, y: 0 }; syncSpinUI();
+      updateUI();
+    }, 175);
   }
 
   // ----- input -----
@@ -635,7 +808,7 @@ if (typeof document !== 'undefined') {
     const now = Date.now();
     if (now - lastAimSent < 120) return;
     lastAimSent = now;
-    send({ type: 'aim', angle: aimAngle, power });
+    send({ type: 'aim', angle: aimAngle, power, spinX: spin.x, spinY: spin.y });
   }
   const fineAim = (deg) => {
     if (state.phase !== 'aim' || !humanTurn()) return;
@@ -654,12 +827,53 @@ if (typeof document !== 'undefined') {
   holdFine($('aimLeft'), -0.18);
   holdFine($('aimRight'), 0.18);
 
-  $('power').addEventListener('input', (e) => { power = Number(e.target.value); updateUI(); sendAimThrottled(); });
+  // vertical power bar: drag up/down (foolproof: SHOOT button still fires)
+  const powerBar = $('powerBar');
+  let powerDragging = false;
+  const setPowerFromEvent = (ev) => {
+    const r = powerBar.getBoundingClientRect();
+    power = clamp(Math.round((1 - (ev.clientY - r.top) / r.height) * 100), 5, 100);
+    syncPowerUI(); sendAimThrottled();
+  };
+  powerBar.addEventListener('pointerdown', (ev) => {
+    if (!humanTurn() || state.phase !== 'aim') return;
+    powerDragging = true; powerBar.setPointerCapture(ev.pointerId); setPowerFromEvent(ev);
+  });
+  powerBar.addEventListener('pointermove', (ev) => { if (powerDragging) setPowerFromEvent(ev); });
+  powerBar.addEventListener('pointerup', () => { powerDragging = false; });
+  powerBar.addEventListener('pointercancel', () => { powerDragging = false; });
+  powerBar.addEventListener('keydown', (ev) => {
+    if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') {
+      ev.preventDefault();
+      power = clamp(power + (ev.key === 'ArrowUp' ? 5 : -5), 5, 100);
+      syncPowerUI(); sendAimThrottled();
+    }
+  });
+  // spin / english widget: drag the dot on the cue ball
+  const spinBall = $('spinBall');
+  let spinDragging = false;
+  const setSpinFromEvent = (ev) => {
+    const r = spinBall.getBoundingClientRect();
+    let x = ((ev.clientX - r.left) / r.width - 0.5) / 0.36;
+    let y = (0.5 - (ev.clientY - r.top) / r.height) / 0.36;
+    const len = Math.hypot(x, y);
+    if (len > 1) { x /= len; y /= len; }
+    spin = { x: clamp(x, -1, 1), y: clamp(y, -1, 1) };
+    syncSpinUI(); sendAimThrottled();
+  };
+  spinBall.addEventListener('pointerdown', (ev) => {
+    if (!humanTurn() || state.phase !== 'aim') return;
+    spinDragging = true; spinBall.setPointerCapture(ev.pointerId); setSpinFromEvent(ev);
+  });
+  spinBall.addEventListener('pointermove', (ev) => { if (spinDragging) setSpinFromEvent(ev); });
+  spinBall.addEventListener('pointerup', () => { spinDragging = false; });
+  spinBall.addEventListener('pointercancel', () => { spinDragging = false; });
+  $('spinReset').addEventListener('click', () => { spin = { x: 0, y: 0 }; syncSpinUI(); sendAimThrottled(); });
   $('shootBtn').addEventListener('click', () => {
     if (state.phase !== 'aim' || !humanTurn()) return;
     if (mode === 'online' && onlineRole === 'guest') {
       if (!onlineConnected) { setOnlineStatus('Not connected — join a room first. Local modes still work.'); return; }
-      send({ type: 'shoot', angle: aimAngle, power });
+      send({ type: 'shoot', angle: aimAngle, power, spinX: spin.x, spinY: spin.y });
       guestShotSent = true; updateUI(); // host broadcasts the shot/state back
     } else doShoot(aimAngle, power);
   });
@@ -686,17 +900,41 @@ if (typeof document !== 'undefined') {
 
   $('muteBtn').addEventListener('click', () => {
     muted = !muted;
-    $('muteBtn').textContent = muted ? '🔇 Sound off' : '🔊 Sound on';
+    $('muteBtn').textContent = muted ? '🔇' : '🔊';
     $('muteBtn').setAttribute('aria-pressed', String(muted));
   });
-  $('mode').addEventListener('change', (e) => {
-    mode = e.target.value;
-    if (mode === 'ai' && $('name1').value === 'Player 2') $('name1').value = 'Computer';
-    if (mode !== 'online') { onlineRole = null; }
+  // home menu: mode cards + PLAY
+  document.querySelectorAll('.mode-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      mode = btn.dataset.mode;
+      document.querySelectorAll('.mode-btn').forEach((b) => {
+        b.classList.toggle('selected', b === btn);
+        b.setAttribute('aria-checked', String(b === btn));
+      });
+      if (mode === 'ai' && $('name1').value === 'Player 2') $('name1').value = 'Computer';
+      if (mode === 'local' && $('name1').value === 'Computer') $('name1').value = 'Player 2';
+    });
+  });
+  function showGame() {
+    $('menuScreen').classList.add('hidden');
+    $('gameScreen').classList.remove('hidden');
+    resize();
+  }
+  function showMenu() {
+    $('gameScreen').classList.add('hidden');
+    $('menuScreen').classList.remove('hidden');
+    syncMenuStats();
+  }
+  $('playBtn').addEventListener('click', () => {
+    if (mode !== 'online') onlineRole = null;
+    showGame();
     newGame(false);
     if (mode === 'online' && typeof Peer === 'undefined')
       setOnlineStatus('Online library could not load (no internet/CDN blocked). Local modes still work — try again when online.');
   });
+  $('homeBtn').addEventListener('click', showMenu);
+  $('winMenuBtn').addEventListener('click', showMenu);
+  $('winRematchBtn').addEventListener('click', () => $('rematchBtn').click());
   $('newGameBtn').addEventListener('click', () => newGame(false));
   $('rematchBtn').addEventListener('click', () => {
     if (mode === 'online' && onlineRole === 'guest') {
@@ -772,7 +1010,7 @@ if (typeof document !== 'undefined') {
       if (state.phase === 'aim') {
         const shot = aiChooseShot();
         aimAngle = shot.angle; power = shot.power;
-        $('power').value = String(Math.round(power));
+        syncPowerUI();
         updateUI();
         aiTimer = setTimeout(() => { if (mode === 'ai' && state.turn === 1 && state.phase === 'aim') doShoot(aimAngle, power); }, 750);
       }
@@ -826,7 +1064,8 @@ if (typeof document !== 'undefined') {
         return; // guest intents only on guest's turn
       } else if (msg.type === 'aim' && state.phase === 'aim') {
         guestAim = { angle: msg.angle, power: msg.power };
-        aimAngle = msg.angle; power = msg.power; $('power').value = String(Math.round(power));
+        aimAngle = msg.angle; power = msg.power; spin = spinFromMsg(msg);
+        syncPowerUI(); syncSpinUI();
         updateUI();
       } else if (msg.type === 'place' && state.phase === 'ballInHand') {
         if (validCueSpot(state, msg.x, msg.y)) {
@@ -834,7 +1073,7 @@ if (typeof document !== 'undefined') {
           state.phase = 'aim'; resetAimToRack(); updateUI(); broadcastState();
         }
       } else if (msg.type === 'shoot' && state.phase === 'aim') {
-        doShoot(msg.angle, msg.power); // broadcasts 'shot' to guest, state on settle
+        doShoot(msg.angle, msg.power, spinFromMsg(msg)); // broadcasts 'shot', state on settle
       }
     } else if (onlineRole === 'guest') {
       if (msg.type === 'welcome') {
@@ -843,8 +1082,15 @@ if (typeof document !== 'undefined') {
       } else if (msg.type === 'shot' && state.phase !== 'moving') {
         guestShotSent = false;
         const cue = cueBall(state); cue.x = msg.cueX; cue.y = msg.cueY; cue.active = true;
-        shoot(state, msg.angle, msg.power); // simulate locally; host state reconciles
+        aimAngle = msg.angle; power = msg.power; spin = spinFromMsg(msg);
+        syncPowerUI(); syncSpinUI();
+        striking = { start: performance.now() };
         updateUI();
+        setTimeout(() => { // simulate locally; host state reconciles on settle
+          striking = null;
+          if (state.phase === 'aim') shoot(state, msg.angle, msg.power, spinFromMsg(msg));
+          spin = { x: 0, y: 0 }; syncSpinUI(); updateUI();
+        }, 175);
       } else if (msg.type === 'state') {
         guestShotSent = false;
         const wasOver = state.phase === 'gameOver';
@@ -855,7 +1101,8 @@ if (typeof document !== 'undefined') {
         if (state.phase === 'gameOver' && !wasOver) setOnlineStatus('Game over — host can start a rematch.');
         updateUI();
       } else if (msg.type === 'aim') {
-        aimAngle = msg.angle; power = msg.power;
+        aimAngle = msg.angle; power = msg.power; spin = spinFromMsg(msg);
+        syncPowerUI(); syncSpinUI();
       }
     }
   }
@@ -908,7 +1155,7 @@ if (typeof document !== 'undefined') {
   });
 
   // ----- init -----
-  resize();
+  syncMenuStats(); syncPowerUI(); syncSpinUI();
   newGame(false);
   requestAnimationFrame(frame);
 }

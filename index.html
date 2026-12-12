@@ -3,100 +3,178 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#0b3d2e">
-<title>8-Ball Pool Friends</title>
+<meta name="theme-color" content="#14060a">
+<title>8 Ball Red — Pool with Friends</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header class="topbar">
-  <h1>🎱 8-Ball Pool Friends</h1>
-  <button id="muteBtn" class="small-btn" type="button" aria-pressed="false">🔊 Sound on</button>
-</header>
 
-<section class="scoreboard" aria-label="Scoreboard">
-  <div class="player-card" id="card0">
-    <div class="player-head"><span class="player-name" id="nameLabel0">Player 1</span><span class="wins" id="wins0">0 wins</span></div>
-    <div class="group-label" id="group0">Open table</div>
-    <div class="remaining" id="remaining0" aria-label="Remaining balls"></div>
+<!-- ============ HOME / MENU ============ -->
+<section id="menuScreen" class="menu-screen">
+  <div class="menu-glow" aria-hidden="true"></div>
+  <button id="muteBtn" class="icon-btn menu-mute" type="button" aria-pressed="false" aria-label="Toggle sound">🔊</button>
+
+  <div class="logo" aria-label="8 Ball Red">
+    <div class="logo-ball"><span>8</span></div>
+    <h1 class="logo-title">8 BALL <em>RED</em></h1>
+    <p class="logo-sub">POOL WITH FRIENDS</p>
   </div>
-  <div class="vs">VS</div>
-  <div class="player-card" id="card1">
-    <div class="player-head"><span class="player-name" id="nameLabel1">Player 2</span><span class="wins" id="wins1">0 wins</span></div>
-    <div class="group-label" id="group1">Open table</div>
-    <div class="remaining" id="remaining1" aria-label="Remaining balls"></div>
+
+  <div class="trophy-bar" aria-label="Your wins">
+    <span class="trophy">🏆</span>
+    <span><strong id="menuWins">0</strong> wins</span>
+    <span class="trophy-sep">•</span>
+    <span><strong id="menuGames">0</strong> games</span>
   </div>
-</section>
 
-<div id="banner" class="banner" role="status" aria-live="polite">Player 1 to break</div>
-<div id="message" class="message" role="status" aria-live="polite"></div>
-
-<main class="table-wrap">
-  <canvas id="table" aria-label="Pool table. Drag on the table to aim, then set power and press Shoot."></canvas>
-</main>
-
-<section class="controls" aria-label="Shot controls">
-  <div class="fine-aim">
-    <button id="aimLeft" class="ctl-btn" type="button" aria-label="Fine aim left">◀</button>
-    <span>Fine aim</span>
-    <button id="aimRight" class="ctl-btn" type="button" aria-label="Fine aim right">▶</button>
-  </div>
-  <label class="power">
-    <span>Power <strong id="powerValue">55%</strong></span>
-    <input id="power" type="range" min="5" max="100" value="55" step="1">
-  </label>
-  <button id="placeBtn" class="place-btn hidden" type="button">✓ Place ball here</button>
-  <button id="shootBtn" class="shoot-btn" type="button">SHOOT</button>
-</section>
-
-<section class="panel setup">
-  <h2>Game setup</h2>
-  <div class="setup-grid">
-    <label>Mode
-      <select id="mode">
-        <option value="local">2 players — same phone</option>
-        <option value="ai">Me vs computer</option>
-        <option value="online">Online beta — room code</option>
-      </select>
-    </label>
-    <label>Your name
+  <div class="menu-card">
+    <label class="field">Your name
       <input id="name0" type="text" maxlength="16" value="Player 1" autocomplete="off">
     </label>
-    <label>Friend / computer name
+    <label class="field">Friend / computer name
       <input id="name1" type="text" maxlength="16" value="Player 2" autocomplete="off">
     </label>
+
+    <div class="mode-grid" role="radiogroup" aria-label="Choose mode">
+      <button class="mode-btn selected" type="button" data-mode="online" role="radio" aria-checked="true">
+        <span class="mode-icon">🌐</span>
+        <span class="mode-name">Online vs Friend</span>
+        <span class="mode-desc">Room code, own phones</span>
+      </button>
+      <button class="mode-btn" type="button" data-mode="ai" role="radio" aria-checked="false">
+        <span class="mode-icon">🤖</span>
+        <span class="mode-name">Vs Computer</span>
+        <span class="mode-desc">Practice solo</span>
+      </button>
+      <button class="mode-btn" type="button" data-mode="local" role="radio" aria-checked="false">
+        <span class="mode-icon">👥</span>
+        <span class="mode-name">Pass &amp; Play</span>
+        <span class="mode-desc">2 players, one phone</span>
+      </button>
+    </div>
+
+    <button id="playBtn" class="play-btn" type="button">▶&nbsp; PLAY</button>
   </div>
-  <div class="setup-actions">
+
+  <details class="howto">
+    <summary>❓ How to play</summary>
+    <ul>
+      <li><strong>Drag on the table</strong> to aim — the dashed line shows where the cue ball goes.</li>
+      <li>Use <strong>◀ ▶</strong> for fine aim, drag the <strong>red power bar</strong> up or down, then tap <strong>SHOOT</strong>.</li>
+      <li>Tap the <strong>spin ball</strong> to add english: top = follow through, bottom = draw back, sides = cushion spin.</li>
+      <li>First ball pocketed after the break decides solids (1–7) or stripes (9–15). Clear your group, then pocket the 8-ball to win.</li>
+      <li>Fouls (scratch, no contact, wrong ball first) give your opponent ball-in-hand: drag the cue ball to a free spot.</li>
+      <li><strong>Online:</strong> one player creates a room and shares the 6-letter code; the friend joins with it. It's a direct phone-to-phone beta — some networks may block it.</li>
+    </ul>
+  </details>
+
+  <footer class="menu-foot">An original friendly pool game. No coins, no real money — just bragging rights.</footer>
+</section>
+
+<!-- ============ GAME ============ -->
+<section id="gameScreen" class="game-screen hidden">
+  <header class="hud" aria-label="Scoreboard">
+    <div class="player-card" id="card0">
+      <div class="avatar" id="avatar0">P1</div>
+      <div class="player-info">
+        <div class="player-head"><span class="player-name" id="nameLabel0">Player 1</span><span class="wins" id="wins0">🏆 0</span></div>
+        <div class="group-label" id="group0">Open table</div>
+        <div class="remaining" id="remaining0" aria-label="Remaining balls"></div>
+      </div>
+      <div class="turn-timer"><div class="turn-timer-fill" id="timer0"></div></div>
+    </div>
+    <div class="vs-badge">VS</div>
+    <div class="player-card" id="card1">
+      <div class="avatar" id="avatar1">P2</div>
+      <div class="player-info">
+        <div class="player-head"><span class="player-name" id="nameLabel1">Player 2</span><span class="wins" id="wins1">🏆 0</span></div>
+        <div class="group-label" id="group1">Open table</div>
+        <div class="remaining" id="remaining1" aria-label="Remaining balls"></div>
+      </div>
+      <div class="turn-timer"><div class="turn-timer-fill" id="timer1"></div></div>
+    </div>
+  </header>
+
+  <div id="banner" class="banner" role="status" aria-live="polite">Player 1 to break</div>
+  <div id="message" class="message" role="status" aria-live="polite"></div>
+
+  <main class="play-area">
+    <div class="table-wrap">
+      <canvas id="table" aria-label="Pool table. Drag on the table to aim, set power and spin, then press Shoot."></canvas>
+      <div id="toast" class="toast hidden" role="alert"></div>
+      <div id="winOverlay" class="win-overlay hidden">
+        <div class="win-card">
+          <div class="win-trophy">🏆</div>
+          <div class="win-title" id="winTitle">Winner!</div>
+          <div class="win-sub" id="winSub"></div>
+          <div class="win-actions">
+            <button id="winRematchBtn" class="action-btn gold" type="button">↻ Rematch</button>
+            <button id="winMenuBtn" class="action-btn" type="button">🏠 Menu</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <aside class="side-controls" aria-label="Shot controls">
+      <div class="power-wrap">
+        <span class="ctl-label">POWER</span>
+        <div id="powerBar" class="power-bar" role="slider" aria-label="Shot power" aria-valuemin="5" aria-valuemax="100" aria-valuenow="55" tabindex="0">
+          <div id="powerFill" class="power-fill"></div>
+          <div id="powerKnob" class="power-knob"></div>
+        </div>
+        <strong id="powerValue">55%</strong>
+      </div>
+      <div class="spin-wrap">
+        <span class="ctl-label">SPIN</span>
+        <div id="spinBall" class="spin-ball" role="slider" aria-label="Cue ball spin. Drag the dot: top follow, bottom draw, sides english." tabindex="0">
+          <div class="spin-cross-h"></div><div class="spin-cross-v"></div>
+          <div id="spinDot" class="spin-dot"></div>
+        </div>
+        <button id="spinReset" class="mini-btn" type="button">Centre</button>
+      </div>
+    </aside>
+  </main>
+
+  <section class="controls" aria-label="Aim and shoot">
+    <button id="homeBtn" class="ctl-btn" type="button" aria-label="Back to menu">🏠</button>
+    <div class="fine-aim">
+      <button id="aimLeft" class="ctl-btn big" type="button" aria-label="Fine aim left">◀</button>
+      <span>Fine aim</span>
+      <button id="aimRight" class="ctl-btn big" type="button" aria-label="Fine aim right">▶</button>
+    </div>
+    <button id="placeBtn" class="place-btn hidden" type="button">✓ Place ball here</button>
+    <button id="shootBtn" class="shoot-btn" type="button">SHOOT</button>
+  </section>
+
+  <section class="panel online hidden" id="onlinePanel">
+    <h2>🌐 Online vs Friend <span class="beta">BETA</span></h2>
+    <p>Direct phone-to-phone play with a room code. Create a room and share the code, or join your friend's room. Some Wi-Fi/mobile networks block direct connections — if it fails, the other modes still work.</p>
+    <div class="online-actions">
+      <button id="createRoomBtn" class="action-btn gold" type="button">Create room</button>
+      <span class="or">or</span>
+      <input id="joinCode" type="text" maxlength="6" placeholder="CODE" autocomplete="off" autocapitalize="characters" aria-label="Room code">
+      <button id="joinRoomBtn" class="action-btn" type="button">Join room</button>
+    </div>
+    <div id="roomCode" class="room-code hidden"></div>
+    <div id="onlineStatus" class="online-status" role="status" aria-live="polite">Not connected.</div>
+  </section>
+
+  <section class="panel actions-panel">
     <button id="newGameBtn" class="action-btn" type="button">↻ New game</button>
-    <button id="rematchBtn" class="action-btn" type="button">🏆 Rematch</button>
-  </div>
-  <p class="hint">Drag on the table to aim. Use ◀ ▶ for fine aim, set power, then SHOOT. After a foul, drag the cue ball to a free spot and tap “Place ball here”.</p>
-</section>
+    <button id="rematchBtn" class="action-btn gold" type="button">🏆 Rematch</button>
+  </section>
 
-<section class="panel online hidden" id="onlinePanel">
-  <h2>Online beta <span class="beta">BETA</span></h2>
-  <p>Direct phone-to-phone play with a room code. One player creates a room and shares the code; the friend joins with that code. Some Wi-Fi/mobile networks block direct connections — if it fails, local modes still work, and a small backend server is the reliable next step.</p>
-  <div class="online-actions">
-    <button id="createRoomBtn" class="action-btn" type="button">Create room</button>
-    <span class="or">or</span>
-    <input id="joinCode" type="text" maxlength="6" placeholder="CODE" autocomplete="off" autocapitalize="characters" aria-label="Room code">
-    <button id="joinRoomBtn" class="action-btn" type="button">Join room</button>
-  </div>
-  <div id="roomCode" class="room-code hidden"></div>
-  <div id="onlineStatus" class="online-status" role="status" aria-live="polite">Not connected.</div>
+  <details class="howto game-rules">
+    <summary>❓ Rules (simplified)</summary>
+    <ul>
+      <li>The table is <strong>open</strong> after the break. The first ball legally pocketed after the break decides solids (1–7) and stripes (9–15).</li>
+      <li>Pocket your own ball legally and you shoot again. Pocket only your opponent's ball and your turn ends (their ball stays down).</li>
+      <li><strong>Fouls:</strong> scratching, hitting no ball, or hitting the wrong group first. A foul gives your opponent ball-in-hand anywhere.</li>
+      <li>Clear your group, then pocket the 8-ball to win. Pocketing the 8 early, or scratching while pocketing it, loses. An 8-ball on the break is re-spotted.</li>
+      <li>Spin is simplified: follow/draw changes the cue ball after contact; side spin kicks off cushions. No rail-after-contact or called-pocket rules.</li>
+    </ul>
+  </details>
 </section>
-
-<section class="panel rules">
-  <h2>Rules (simplified)</h2>
-  <ul>
-    <li>The table is <strong>open</strong> after the break. The first ball legally pocketed after the break decides solids (1–7) and stripes (9–15).</li>
-    <li>Pocket your own ball legally and you shoot again. Pocket only your opponent's ball and your turn ends (their ball stays down).</li>
-    <li><strong>Fouls:</strong> scratching (cue ball pocketed), hitting no ball, or hitting the wrong group first. A foul gives your opponent ball-in-hand anywhere.</li>
-    <li>Clear your group, then pocket the 8-ball to win. Pocketing the 8 early, or scratching while pocketing it, loses. An 8-ball on the break is re-spotted.</li>
-    <li>No “rail after contact” or called-pocket rules in this friendly version.</li>
-  </ul>
-</section>
-
-<footer>Made for friendly games. Online room codes are beta — see the note above.</footer>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="game.js"></script>
