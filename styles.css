@@ -119,18 +119,7 @@ canvas#table { display: block; width: 100%; aspect-ratio: 1000 / 560; border-rad
   background: linear-gradient(180deg, rgba(60,8,20,.85), rgba(18,2,7,.92));
   border: 1.5px solid rgba(255,90,110,.3); }
 .ctl-label { font-size: 11px; font-weight: 900; letter-spacing: 1.5px; color: #ffcf6e; }
-.power-wrap, .spin-wrap { display: flex; flex-direction: column; align-items: center; gap: 7px; }
-.power-wrap { flex: 1; }
-.power-bar { position: relative; flex: 1; width: 34px; min-height: 130px; border-radius: 999px;
-  background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(0,0,0,.55));
-  border: 2px solid rgba(255,205,110,.55); touch-action: none; overflow: hidden; }
-.power-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0%;
-  background: linear-gradient(180deg, #ffd97a, #ff7a1a 45%, #d90429 90%);
-  box-shadow: 0 0 18px rgba(255,90,40,.75); }
-.power-knob { position: absolute; left: 50%; bottom: 0%; width: 30px; height: 14px;
-  transform: translate(-50%, 50%); border-radius: 999px;
-  background: linear-gradient(180deg, #fff, #c9b8a3);
-  border: 1.5px solid rgba(0,0,0,.4); box-shadow: 0 3px 8px rgba(0,0,0,.5); }
+.spin-wrap { display: flex; flex-direction: column; align-items: center; gap: 7px; }
 #powerValue { color: #ffd97a; font-size: 15px; }
 .spin-ball { position: relative; width: 62px; height: 62px; border-radius: 50%; touch-action: none;
   background: radial-gradient(circle at 34% 28%, #ffffff, #e8e2d4 55%, #a89a83);
@@ -338,8 +327,6 @@ canvas#table { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; 
   filter: drop-shadow(0 3px 6px rgba(0,0,0,.7)); pointer-events: none; }
 .fine-aim { display: flex; gap: 6px; }
 .fine-aim .ctl-btn { width: 40px; height: 36px; font-size: 15px; border-radius: 11px; }
-.power-wrap { flex: none; }
-.power-bar { flex: none; height: 30dvh; min-height: 96px; max-height: 220px; width: 36px; }
 
 /* spin bottom-left, cue/place bottom-right (pull-and-release shooting) */
 .spin-wrap { position: absolute; left: max(10px, env(safe-area-inset-left));
@@ -416,7 +403,6 @@ canvas#table { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; 
   .side-controls { width: 92px; gap: 8px; padding: 7px 5px; transform: translateY(-56%); }
   .aim-wheel { width: 76px; height: 76px; }
   .wheel-indicator { transform-origin: 50% 35px; }
-  .power-bar { height: 24dvh; min-height: 72px; }
   .spin-ball { width: 48px; height: 48px; }
   .spin-caption { display: none; }
     .place-btn { height: 56px; }
@@ -501,30 +487,7 @@ body.portrait.playing .shoot-wrap { right: max(6px, env(safe-area-inset-right));
   bottom: max(8px, env(safe-area-inset-bottom)); gap: 6px; }
 body.portrait.playing body.portrait.playing .cue-change-btn { width: 64px; height: 72px; }
 body.portrait.playing .place-btn { height: 72px; padding: 0 10px; font-size: 14px; }
-/* power bar across the top (portrait) */
-body.portrait.playing .power-wrap { position: fixed; z-index: 13;
-  top: max(8px, env(safe-area-inset-top)); left: 8px; right: 152px;
-  flex-direction: row; align-items: center; gap: 8px;
-  padding: 6px 10px; border-radius: 999px;
-  background: rgba(10,1,5,.72); border: 1.5px solid rgba(255,205,110,.45);
-  backdrop-filter: blur(3px); }
-body.portrait.playing .power-bar { flex: 1; width: auto; height: 26px;
-  min-height: 26px; max-height: 26px; }
-body.portrait.playing .power-fill { left: 0; right: auto; top: 0; bottom: 0;
-  background: linear-gradient(90deg, #34c759, #ffd97a 55%, #ff7a1a 78%, #d90429);
-  box-shadow: 0 0 16px rgba(255,160,40,.7); }
-body.portrait.playing .power-knob { top: 50%; bottom: auto; width: 14px; height: 30px;
-  transform: translate(-50%, -50%); }
 body.portrait.playing .top-buttons { top: max(8px, env(safe-area-inset-top)); }
-
-/* ===== v6: pull-and-release shooting + first-time hint ===== */
-.power-bar { cursor: grab; }
-.power-bar.pulling { cursor: grabbing; border-color: #ffd97a;
-  box-shadow: 0 0 0 3px rgba(255,217,122,.35), 0 0 22px rgba(255,122,26,.55); }
-.power-knob { background:
-  repeating-linear-gradient(180deg, #fff 0 3px, #c9b8a3 3px 6px); }
-body.portrait.playing .power-knob { background:
-  repeating-linear-gradient(90deg, #fff 0 3px, #c9b8a3 3px 6px); }
 .pull-hint { position: absolute; z-index: 24; left: 50%; bottom: 17%;
   transform: translateX(-50%); width: max-content; max-width: 92dvw;
   padding: 12px 18px; border-radius: 999px; border: 2px solid rgba(255,217,122,.85);
@@ -536,3 +499,99 @@ body.portrait.playing .power-knob { background:
   0%, 100% { transform: translateX(-50%) translateY(0); }
   50% { transform: translateX(-50%) translateY(-5px); }
 }
+
+/* ===== v7: separate shooting cue stick on the right edge =====
+   Pull it DOWN to set power, release to shoot (both orientations).
+   Portrait: slim far-right rail, trays compacted beside it so the table
+   keeps its size. Landscape: far-right rail, aiming wheel to its left. */
+.shoot-cue-rail { --pull: 0;
+  position: absolute; z-index: 14;
+  right: max(4px, env(safe-area-inset-right));
+  top: 56px; bottom: max(8px, env(safe-area-inset-bottom));
+  width: 52px; display: flex; flex-direction: column; align-items: center; gap: 5px;
+  padding: 7px 4px 8px; border-radius: 18px;
+  background: linear-gradient(180deg, rgba(40,5,14,.82), rgba(14,2,6,.9));
+  border: 1.5px solid rgba(255,205,110,.5); backdrop-filter: blur(3px);
+  box-shadow: 0 12px 28px rgba(0,0,0,.55); }
+.shoot-label { font-size: 10px; letter-spacing: 1.2px; }
+.shoot-cue { position: relative; flex: 1; width: 40px; min-height: 180px;
+  border-radius: 999px; overflow: hidden; touch-action: none; cursor: grab;
+  user-select: none; -webkit-user-select: none; outline-offset: 3px;
+  background: linear-gradient(180deg, rgba(255,255,255,.13), rgba(0,0,0,.6));
+  border: 2px solid rgba(255,205,110,.6);
+  box-shadow: inset 0 0 0 3px rgba(0,0,0,.45), inset 0 -14px 22px rgba(0,0,0,.55); }
+.shoot-cue.pulling { cursor: grabbing; border-color: #ffd97a;
+  box-shadow: 0 0 0 3px rgba(255,217,122,.35), 0 0 24px rgba(255,122,26,.55),
+    inset 0 0 0 3px rgba(0,0,0,.45); }
+.shoot-cue.locked { opacity: .45; filter: grayscale(.55); cursor: not-allowed; }
+.shoot-cue.ai-pulling { opacity: 1; filter: none; border-color: #ffd97a; }
+.shoot-cue-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0%;
+  background: linear-gradient(180deg, #d90429, #ff7a1a 30%, #ffd97a 62%, #34c759 100%);
+  box-shadow: 0 0 18px rgba(255,122,26,.75); pointer-events: none; }
+.shoot-cue-ball { position: absolute; left: 50%; top: 5px; width: 24px; height: 24px;
+  transform: translateX(-50%); border-radius: 50%; pointer-events: none; z-index: 3;
+  background: radial-gradient(circle at 34% 28%, #ffffff, #e8e2d4 55%, #a89a83);
+  border: 1.5px solid rgba(0,0,0,.35);
+  box-shadow: 0 4px 8px rgba(0,0,0,.55), inset 0 -4px 7px rgba(0,0,0,.3); }
+.shoot-cue-ball span { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px;
+  transform: translate(-50%,-50%); border-radius: 50%; background: #d90429; }
+.shoot-cue-stick { position: absolute; left: 50%; top: 34px; width: 13px; height: 52%;
+  z-index: 2; pointer-events: none; border-radius: 999px;
+  transform: translateX(-50%) translateY(calc(var(--pull) * 70%));
+  transition: transform .16s ease-out;
+  background: linear-gradient(180deg,
+    var(--tip) 0 2.5%, var(--ferrule) 2.5% 6%,
+    var(--shaft1) 6%, var(--shaft2) 52%,
+    var(--ring) 52% 55%, var(--wrap) 55% 66%,
+    var(--stripe) 66% 70%, var(--wrap) 70% 80%,
+    var(--stripe) 80% 84%, var(--wrap) 84% 96%,
+    var(--butt) 96% 100%);
+  box-shadow: 3px 6px 10px rgba(0,0,0,.6), inset -3px 0 5px rgba(0,0,0,.45),
+    inset 2px 0 3px rgba(255,255,255,.35); }
+.shoot-cue.pulling .shoot-cue-stick,
+.shoot-cue.ai-pulling .shoot-cue-stick { transition: none; }
+.shoot-cue-grip { position: absolute; left: 50%; bottom: 5px; z-index: 3;
+  transform: translateX(-50%); font-size: 15px; font-weight: 900; color: #ffe9bb;
+  text-shadow: 0 2px 6px rgba(0,0,0,.9); pointer-events: none; }
+.shoot-cue-rail #powerValue { color: #ffd97a; font-size: 14px; line-height: 1; }
+
+/* landscape: wheel sits left of the cue rail, HUD clears both */
+.side-controls { right: 68px; }
+.hud { right: 196px; }
+.shoot-wrap { right: 68px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .shoot-cue-rail { width: 46px; top: 50px; }
+  .shoot-cue { width: 34px; min-height: 120px; }
+  .side-controls { right: 60px; }
+  .hud { right: 168px; }
+  .shoot-wrap { right: 60px; }
+}
+
+/* portrait: cue rail far-right (40px), trays compacted beside it (60px);
+   total right column stays ~102px so the table does not shrink. */
+body.portrait.playing .shoot-cue-rail {
+  right: max(2px, env(safe-area-inset-right)); top: 56px; width: 42px;
+  padding: 6px 2px 7px; border-radius: 15px; }
+body.portrait.playing .shoot-cue { width: 34px; }
+body.portrait.playing .shoot-label { font-size: 8.5px; letter-spacing: .6px; }
+body.portrait.playing .shoot-cue-ball { width: 20px; height: 20px; }
+body.portrait.playing .shoot-cue-stick { top: 29px; width: 11px; }
+body.portrait.playing .hud {
+  right: calc(46px + env(safe-area-inset-right)); width: 58px; }
+body.portrait.playing .player-card { padding: 6px 3px 9px; }
+body.portrait.playing .avatar { width: 26px; height: 26px; font-size: 10px; }
+body.portrait.playing .player-name { font-size: 10.5px; max-width: 52px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.portrait.playing .wins { font-size: 10px; }
+body.portrait.playing .group-label { font-size: 8.5px; line-height: 1.25; }
+body.portrait.playing .remaining { gap: 2px; }
+body.portrait.playing .mini-ball { width: 13.5px; height: 13.5px; font-size: 7.5px; }
+body.portrait.playing .scratch-count { font-size: 8.5px; }
+body.portrait.playing .table-name-banner { font-size: 9px; white-space: normal;
+  text-align: center; line-height: 1.25; }
+body.portrait.playing .table-wrap { top: 48px; }
+body.portrait.playing .banner-wrap { width: calc(100vw - 116px); }
+body.portrait.playing .pocketed-tray { right: 108px; }
+body.portrait.playing .side-controls { left: 88px; right: 126px; }
+body.portrait.playing .shoot-wrap { right: calc(50px + env(safe-area-inset-right)); }
+body.portrait.playing .top-buttons { right: max(8px, env(safe-area-inset-right)); }

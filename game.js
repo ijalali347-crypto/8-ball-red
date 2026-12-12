@@ -204,6 +204,21 @@ function pullPowerFromFraction(frac) {
 }
 const PULL_MIN_POWER = 4; // release below this cancels the shot
 const pullReleaseShoots = (power) => isNum(power, PULL_MIN_POWER, 100);
+// Inverse of pullPowerFromFraction: power -> pull fraction (for drawing the
+// right-side shooting cue at the matching pull-back position).
+function pullFractionFromPower(power) {
+  const p = clamp(Number.isFinite(power) ? power : 0, 0, 100) / 100;
+  return clamp((-0.22 + Math.sqrt(0.0484 + 3.12 * p)) / 1.56, 0, 1);
+}
+// Right-side shooting cue gesture: dragging DOWN from the grab point pulls
+// the cue back. dyPx is downward travel, travelPx is the drag distance for
+// a full pull; pushing back up returns toward zero (cancel below threshold).
+function shootCuePullFraction(startFrac, dyPx, travelPx) {
+  const start = clamp(Number.isFinite(startFrac) ? startFrac : 0, 0, 1);
+  const travel = Number.isFinite(travelPx) && travelPx > 0 ? travelPx : 200;
+  const dy = Number.isFinite(dyPx) ? dyPx : 0;
+  return clamp(start + dy / travel, 0, 1);
+}
 
 // ---------- Adaptive render resolution ----------
 // Start at up to 3x device pixels for a crisp standard look; if frames run
@@ -653,7 +668,8 @@ if (typeof module !== 'undefined' && module.exports) {
     quatIdentity, quatNormalize, quatMultiply, quatFromAxisAngle, quatRotate,
     initialOrientation, rollAngularVelocity, angularSpeed, updateBallSpin,
     ballsSettled, SETTLE_ANGULAR, SETTLE_TIMEOUT,
-    pullPowerFromFraction, PULL_MIN_POWER, pullReleaseShoots,
+    pullPowerFromFraction, pullFractionFromPower, shootCuePullFraction,
+    PULL_MIN_POWER, pullReleaseShoots,
     DPR_TIERS, initialDprTier, nextDprTier };
 }
 
@@ -699,6 +715,7 @@ if (typeof document !== 'undefined') {
     });
   }
   function syncCuePicker() {
+    syncShootCueDesign(selectedCueId);
     document.querySelectorAll('.cue-btn').forEach((b) => {
       const on = b.dataset.cue === selectedCueId;
       b.classList.toggle('selected', on);
@@ -750,13 +767,38 @@ if (typeof document !== 'undefined') {
     (onlineRole === 'guest' && state.turn === 1);
   const humanTurn = () => myTurnOnline() && !(mode === 'ai' && state.turn === 1);
   function setOnlineStatus(t) { $('onlineStatus').textContent = t; }
+  // The right-side shooting cue is THE shooting control: its stick slides
+  // down as power grows, the track fills green->yellow->red, % alongside.
+  let aiPulling = false;
+  const shootCueLocked = () =>
+    !(state.phase === 'aim' && humanTurn() && !striking && !guestShotSent);
+  function syncShootCueDesign(cueId) {
+    const rail = $('shootCueRail');
+    if (!rail || rail.dataset.cue === cueId) return;
+    const d = cueById(cueId);
+    rail.dataset.cue = d.id;
+    rail.style.setProperty('--shaft1', d.shaft[0]);
+    rail.style.setProperty('--shaft2', d.shaft[1]);
+    rail.style.setProperty('--wrap', d.wrap);
+    rail.style.setProperty('--stripe', d.stripe);
+    rail.style.setProperty('--ring', d.ring);
+    rail.style.setProperty('--ferrule', d.ferrule);
+    rail.style.setProperty('--tip', d.tip);
+    rail.style.setProperty('--butt', d.butt);
+  }
   function syncPowerUI() {
     const pct = clamp(power, 0, 100);
-    $('powerFill').style.height = pct + '%';
-    $('powerFill').style.width = pct + '%';
-    $('powerKnob').style.bottom = pct + '%';
-    $('powerKnob').style.left = pct + '%';
-    $('powerBar').setAttribute('aria-valuenow', String(Math.round(pct)));
+    const rail = $('shootCueRail'), cueEl = $('shootCue');
+    if (rail) rail.style.setProperty('--pull', pullFractionFromPower(pct).toFixed(3));
+    const fill = $('shootCueFill');
+    if (fill) fill.style.height = pct + '%';
+    if (cueEl) {
+      cueEl.setAttribute('aria-valuenow', String(Math.round(pct)));
+      const locked = shootCueLocked() && !aiPulling;
+      cueEl.classList.toggle('locked', locked);
+      cueEl.setAttribute('aria-disabled', String(locked));
+      cueEl.classList.toggle('ai-pulling', aiPulling);
+    }
     $('powerValue').textContent = Math.round(pct) + '%';
   }
   function syncSpinUI() {
@@ -764,14 +806,15 @@ if (typeof document !== 'undefined') {
     dot.style.left = (50 + spin.x * 36) + '%';
     dot.style.top = (50 - spin.y * 36) + '%';
   }
-  // Pull-and-release shooting (no SHOOT button): pull the power bar or the
-  // cue stick back, release to strike; pull back to near-zero to cancel.
+  // Pull-and-release shooting (no SHOOT button): pull the right-side cue
+  // stick DOWN (or drag the table cue back), release to strike; push back
+  // to near-zero and release to cancel.
   let pullHintSeen = false;
-  try { pullHintSeen = localStorage.getItem('8ballred-pull-hint') === 'seen'; } catch (e) {}
+  try { pullHintSeen = localStorage.getItem('8ballred-right-cue-hint') === 'seen'; } catch (e) {}
   function markPullHintSeen() {
     if (pullHintSeen) return;
     pullHintSeen = true;
-    try { localStorage.setItem('8ballred-pull-hint', 'seen'); } catch (e) {}
+    try { localStorage.setItem('8ballred-right-cue-hint', 'seen'); } catch (e) {}
     syncPullHint();
   }
   function syncPullHint() {
@@ -909,7 +952,8 @@ if (typeof document !== 'undefined') {
     $('message').textContent = state.message || '';
     $('tableName').textContent = '🏙️ ' + currentTheme().name;
     applyThemeAccent();
-    $('powerValue').textContent = Math.round(power) + '%';
+    syncShootCueDesign((state.cueIds && state.cueIds[state.turn]) || selectedCueId);
+    syncPowerUI();
     syncPullHint();
     // win overlay + foul toast
     const over = state.phase === 'gameOver' && state.winner !== null;
@@ -1493,7 +1537,7 @@ if (typeof document !== 'undefined') {
     setTimeout(() => {
       striking = null;
       if (state.phase === 'aim') shoot(state, angle, pow, useSpin);
-      spin = { x: 0, y: 0 }; syncSpinUI();
+      spin = { x: 0, y: 0 }; power = 0; syncSpinUI(); syncPowerUI();
       updateUI();
     }, 175);
   }
@@ -1638,49 +1682,51 @@ if (typeof document !== 'undefined') {
     if (ev.key === 'ArrowRight' || ev.key === 'ArrowUp') { ev.preventDefault(); fineAim(0.1); }
   });
 
-  // Power bar = pull handle: drag to pull (top bar in portrait, vertical
-  // bar in landscape), the cue stick pulls back with power, RELEASE to
-  // strike. Drag back to near-zero and release to cancel — no SHOOT button.
-  const powerBar = $('powerBar');
-  let powerDragging = false;
-  const powerFractionFromEvent = (ev) => {
-    const r = powerBar.getBoundingClientRect();
-    return view.portrait
-      ? clamp((ev.clientX - r.left) / (r.width || 1), 0, 1)
-      : clamp(1 - (ev.clientY - r.top) / (r.height || 1), 0, 1);
-  };
-  const setPowerFromEvent = (ev) => {
-    power = pullPowerFromFraction(powerFractionFromEvent(ev));
-    syncPowerUI(); sendAimThrottled();
-  };
+  // Right-side shooting cue: pull it DOWN to set power (stick slides down,
+  // table cue pulls back in sync), RELEASE to strike. Push back up to
+  // near-zero and release to cancel. This is the primary shooting control
+  // in both portrait and landscape; there is no shoot button.
+  const shootCue = $('shootCue');
+  let shootCueDrag = null; // {startY, startFrac, travelPx}
   const canPull = () => humanTurn() && state.phase === 'aim' && !striking && !guestShotSent;
-  powerBar.addEventListener('pointerdown', (ev) => {
+  shootCue.addEventListener('pointerdown', (ev) => {
     if (!canPull()) return;
     ev.preventDefault();
-    powerDragging = true;
-    try { powerBar.setPointerCapture(ev.pointerId); } catch (e) {}
-    powerBar.classList.add('pulling');
-    setPowerFromEvent(ev);
+    const r = shootCue.getBoundingClientRect();
+    shootCueDrag = {
+      startY: ev.clientY,
+      startFrac: pullFractionFromPower(power),
+      travelPx: clamp((r.height || 300) * 0.38, 140, 280)
+    };
+    try { shootCue.setPointerCapture(ev.pointerId); } catch (e) {}
+    shootCue.classList.add('pulling');
   });
-  powerBar.addEventListener('pointermove', (ev) => { if (powerDragging) setPowerFromEvent(ev); });
-  const powerRelease = () => {
-    if (!powerDragging) return;
-    powerDragging = false;
-    powerBar.classList.remove('pulling');
-    releasePull(); // strike, or cancel if pulled back below the threshold
+  shootCue.addEventListener('pointermove', (ev) => {
+    if (!shootCueDrag) return;
+    if (!canPull()) { shootCueDrag = null; shootCue.classList.remove('pulling'); cancelPull(); return; }
+    const frac = shootCuePullFraction(shootCueDrag.startFrac,
+      ev.clientY - shootCueDrag.startY, shootCueDrag.travelPx);
+    power = pullPowerFromFraction(frac);
+    syncPowerUI(); sendAimThrottled();
+  });
+  const shootCueRelease = () => {
+    if (!shootCueDrag) return;
+    shootCueDrag = null;
+    shootCue.classList.remove('pulling');
+    releasePull(); // strike, or cancel if pushed back below the threshold
   };
-  powerBar.addEventListener('pointerup', powerRelease);
-  powerBar.addEventListener('pointercancel', () => {
-    powerDragging = false; powerBar.classList.remove('pulling'); cancelPull();
+  shootCue.addEventListener('pointerup', shootCueRelease);
+  shootCue.addEventListener('pointercancel', () => {
+    shootCueDrag = null; shootCue.classList.remove('pulling'); cancelPull();
   });
-  powerBar.addEventListener('keydown', (ev) => {
-    // Keyboard accessibility (no visible button): arrows set power,
+  shootCue.addEventListener('keydown', (ev) => {
+    // Keyboard accessibility (no visible button): arrows pull the cue,
     // Enter/Space release the shot at the current power.
-    if (ev.key === 'ArrowUp' || ev.key === 'ArrowRight' ||
-        ev.key === 'ArrowDown' || ev.key === 'ArrowLeft') {
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowRight' ||
+        ev.key === 'ArrowUp' || ev.key === 'ArrowLeft') {
       ev.preventDefault();
-      const up = ev.key === 'ArrowUp' || ev.key === 'ArrowRight';
-      power = clamp(power + (up ? 5 : -5), 0, 100);
+      const down = ev.key === 'ArrowDown' || ev.key === 'ArrowRight';
+      power = clamp(power + (down ? 5 : -5), 0, 100);
       syncPowerUI(); sendAimThrottled();
     } else if ((ev.key === 'Enter' || ev.key === ' ') && canPull()) {
       ev.preventDefault(); releasePull();
@@ -1898,10 +1944,23 @@ if (typeof document !== 'undefined') {
       }
       if (state.phase === 'aim') {
         const shot = aiChooseShot();
-        aimAngle = shot.angle; power = shot.power;
-        syncPowerUI();
-        updateUI();
-        aiTimer = setTimeout(() => { if (mode === 'ai' && state.turn === 1 && state.phase === 'aim') doShoot(aimAngle, power); }, 750);
+        aimAngle = shot.angle;
+        // Animate the right-side cue pulling down, then release to strike,
+        // mirroring the human gesture.
+        aiPulling = true; power = 0; syncPowerUI(); updateUI();
+        const pullStart = Date.now(), pullMs = 700;
+        const pullStep = () => {
+          if (mode !== 'ai' || state.turn !== 1 || state.phase !== 'aim') {
+            aiPulling = false; power = 0; syncPowerUI(); return;
+          }
+          const t = clamp((Date.now() - pullStart) / pullMs, 0, 1);
+          power = Math.round(shot.power * (t * t * (3 - 2 * t))); // smoothstep pull
+          syncPowerUI();
+          if (t < 1) { aiTimer = setTimeout(pullStep, 30); return; }
+          aiPulling = false;
+          doShoot(aimAngle, shot.power);
+        };
+        aiTimer = setTimeout(pullStep, 30);
       }
     }, 900);
   }
@@ -2101,7 +2160,7 @@ if (typeof document !== 'undefined') {
   // service worker (versioned cache; guarded so file:// and old browsers never crash)
   if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js?v=6').catch(() => { /* offline cache is optional */ });
+      navigator.serviceWorker.register('sw.js?v=7').catch(() => { /* offline cache is optional */ });
     });
   }
 

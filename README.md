@@ -59,14 +59,16 @@ the game adapts to how you hold the phone. There is no page scrolling during pla
 - **Portrait (upright):** the table stands **vertical**, filling the screen height —
   rack at the top, cue ball at the bottom. Both player cards and their **ball trays**
   (solids 1–7 on one card, stripes 9–15 on the other; pocketed balls dimmed, an
-  8-ball badge when a player is on the 8) run down the **right side**. The **power bar**
-  is across the **top** — **pull it and release to shoot** (green → yellow → red, and
-  the cue pulls back with power) — a horizontal **fine-aim ruler** sits along the
-  **bottom** between the spin ball and the 🎱 Cue button, and pocketed balls collect
-  in a channel above it. There is **no shoot button**.
+  8-ball badge when a player is on the 8) run down the **right side**, beside the
+  separate **shooting cue stick** on the **far-right edge**: **pull it down and
+  release to shoot** (the stick slides down its track, power fills green → yellow →
+  red with a % readout, and the table cue pulls back with power). A horizontal
+  **fine-aim ruler** sits along the **bottom** between the spin ball and the 🎱 Cue
+  button, and pocketed balls collect in a channel above it. There is **no shoot
+  button** and no power bar across the top.
 - **Landscape (sideways):** the table fills the whole screen horizontally, with the
-  **aiming wheel** and vertical pull-and-release power bar on the right, spin
-  bottom-left, and compact player cards on top.
+  **shooting cue stick** on the **far-right edge** (pull down, release to shoot), the
+  **aiming wheel** just to its left, spin bottom-left, and compact player cards on top.
 - Rotating mid-game just re-renders the same game in the other layout — physics,
   scores, and turn are untouched.
 - **Wrong-ball warning:** while aiming, if your first contact would be a foul
@@ -111,7 +113,7 @@ for every cue, so play stays fair.
 **Install 8 Ball Red app** if the button appears, or use the browser menu →
 **Add to Home Screen**. It then opens full-screen from its own icon and works offline
 for local modes (online still needs internet). The installed app works in **either orientation** — portrait vertical table or landscape. Updates arrive automatically when a new version is published —
-assets are versioned (`?v=6`) so phones don't mix old and new files.
+assets are versioned (`?v=7`) so phones don't mix old and new files.
 
 A Play Store / App Store listing is a later step: it needs a developer account
 (and store review), then wrapping this same web game. The PWA is the free first step.
@@ -124,13 +126,18 @@ A Play Store / App Store listing is a later step: it needs a developer account
   in landscape, drag your thumb **around the aiming wheel** on the right. Both make
   only small, precise angle changes. The ◀ ▶ buttons (landscape) and ←/→ arrow keys
   also fine-aim. Disabled while balls move and on the computer's / friend's turn.
-- **Pull and release to shoot** (no shoot button): pull the **power bar** — across the
-  top in portrait (drag right), vertical on the right in landscape (drag up) — or drag
-  the **cue stick itself** backwards. The cue pulls back and power fills (fine control
-  at low power); **release to strike**, or pull back to near-zero and release to
-  cancel. A first-time hint shows until your first pull shot. Keyboard fallback
-  (accessibility only, no on-screen button): arrow keys set power on the focused power
-  bar, Enter/Space fires. You can't shoot while balls are rolling or still spinning.
+- **Pull the cue stick on the right down, then release to shoot** (no shoot button):
+  the separate shooting cue stands on the **right edge** in both portrait and
+  landscape, wearing your selected cue design. **Drag it down** — the stick slides
+  down its track, the table cue pulls back, and power fills with fine control at low
+  power — then **release to strike**. Push it back up to near-zero and release to
+  **cancel**. Dragging the table cue stick backwards also works as a secondary
+  gesture. The right cue locks (dims) while balls roll/spin, on the computer's turn
+  (you'll see it pull and release for the computer's shot), on your online friend's
+  turn, and during ball-in-hand placement. A first-time hint shows until your first
+  pull shot. Keyboard fallback (accessibility only, no on-screen button): focus the
+  right cue, ↓/↑ arrows pull it, Enter/Space releases. You can't shoot while balls
+  are rolling or still spinning.
   Aiming at a wrong-group ball shows a red ⛔ warning (see above).
 - **Spin ball** bottom-left: drag the red dot to add english —
   top = follow through after contact, bottom = draw back, left/right = side spin that
@@ -202,7 +209,7 @@ That needs an account and a little setup. Until it exists, Auto Match stays a di
 - `manifest.webmanifest` + `icon.svg` + `sw.js` — installable PWA with versioned offline cache
 - `.nojekyll` — tells GitHub Pages to serve the files as-is
 
-Assets are cache-busted with a version query (`styles.css?v=6`, `game.js?v=6`).
+Assets are cache-busted with a version query (`styles.css?v=7`, `game.js?v=7`).
 **When publishing a new version, bump the version** in `index.html` and `sw.js`
 (`CACHE_VERSION`) together, so phones never mix a new page with stale styling.
 

@@ -28,7 +28,7 @@ body{font-family:system-ui,-apple-system,Roboto,sans-serif;background:radial-gra
 .game-screen{position:fixed;inset:0;width:100dvw;height:100dvh;overflow:hidden;background:#0d0205}
 canvas#table{display:block;width:100%;height:100%;touch-action:none}
 </style>
-<link rel="stylesheet" href="styles.css?v=6">
+<link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body>
 
@@ -185,7 +185,7 @@ canvas#table{display:block;width:100%;height:100%;touch-action:none}
       <li><strong>Drag on the table</strong> to aim — the dashed line shows where the cue ball goes.</li>
       <li><strong>Portrait or landscape:</strong> tapping PLAY goes full-screen. Upright, the table stands vertical with your ball trays down the right side; sideways, the table fills the screen with the aiming wheel on the right.</li>
       <li>Fine aim: drag the <strong>aiming ruler</strong> along the bottom (portrait) or the <strong>aiming wheel</strong> on the right (landscape). Aiming at a wrong-group ball shows a red ⛔ marker.</li>
-      <li><strong>Pull and release to shoot</strong> — there is no shoot button. Pull the <strong>power bar</strong> (top in portrait, right side in landscape) or drag the <strong>cue stick</strong> backwards: the cue pulls back and power fills. <strong>Release to strike</strong>; pull back to near-zero and release to cancel.</li>
+      <li><strong>Pull the cue stick on the right down, then release to shoot</strong> — there is no shoot button. The separate shooting cue stands on the <strong>right edge</strong> of the screen in portrait and landscape: pull it <strong>down</strong>, the table cue pulls back and power fills, then <strong>release to strike</strong>. Push it back up to near-zero and release to cancel. (Dragging the table cue backwards still works too.)</li>
       <li>Balls <strong>roll and spin like real balls</strong> — numbers and stripes turn as they travel, and the turn waits until every ball has finished rolling <em>and</em> spinning.</li>
       <li>Pick your <strong>cue design</strong> on the menu, with the 🎱 Cue button in game, or in pause (⏸) — looks only, every cue plays fair and equal.</li>
       <li>Tap the <strong>spin ball</strong> to add english: top = follow through, bottom = draw back, sides = cushion spin.</li>
@@ -203,11 +203,11 @@ canvas#table{display:block;width:100%;height:100%;touch-action:none}
 <!-- ============ GAME (full-screen, portrait vertical / landscape horizontal) ============ -->
 <section id="gameScreen" class="game-screen hidden">
   <div class="table-wrap">
-    <canvas id="table" aria-label="Pool table. Drag on the table to aim, use the aiming wheel for fine aim, set spin, then pull the power bar or cue stick and release to shoot."></canvas>
+    <canvas id="table" aria-label="Pool table. Drag on the table to aim, use the aiming wheel for fine aim, set spin, then pull the cue stick on the right down and release to shoot."></canvas>
     <div id="toast" class="toast hidden" role="alert"></div>
     <div id="groupAnnounce" class="group-announce hidden" role="status" aria-live="polite"></div>
     <div id="wrongBallLabel" class="wrong-ball-label hidden" role="alert">⛔ Wrong ball — that would be a foul</div>
-    <button id="pullHint" class="pull-hint hidden" type="button">🏹 Pull the power bar (or cue stick) back, then <strong>release to shoot</strong> · pull back to cancel · tap to dismiss</button>
+    <button id="pullHint" class="pull-hint hidden" type="button">🏹 Pull the cue stick on the right <strong>down</strong>, then <strong>release to shoot</strong> · push back up to cancel · tap to dismiss</button>
     <div id="winOverlay" class="win-overlay hidden">
       <div class="win-card">
         <div class="win-trophy">🏆</div>
@@ -261,7 +261,7 @@ canvas#table{display:block;width:100%;height:100%;touch-action:none}
     <button id="pauseBtn" class="icon-btn" type="button" aria-label="Pause menu">⏸</button>
   </div>
 
-  <!-- right-side controls: aiming wheel + power -->
+  <!-- aiming wheel (portrait bottom ruler / landscape right of the shooting cue) -->
   <aside class="side-controls" aria-label="Shot controls">
     <div class="wheel-wrap">
       <span class="ctl-label">AIM</span>
@@ -275,17 +275,25 @@ canvas#table{display:block;width:100%;height:100%;touch-action:none}
         <button id="aimRight" class="ctl-btn" type="button" aria-label="Fine aim right">▶</button>
       </div>
     </div>
-    <div class="power-wrap">
-      <span class="ctl-label">POWER</span>
-      <div id="powerBar" class="power-bar" role="slider" aria-label="Shot power. Pull and release to shoot; pull back to near-zero to cancel." aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
-        <div id="powerFill" class="power-fill"></div>
-        <div id="powerKnob" class="power-knob"></div>
-      </div>
-      <strong id="powerValue">0%</strong>
-    </div>
   </aside>
 
-  <!-- bottom-left spin, bottom-right cue / place -->
+  <!-- separate shooting cue stick on the right edge: pull down, release to shoot -->
+  <aside id="shootCueRail" class="shoot-cue-rail" data-cue="crimson-classic"
+         style="--shaft1:#f0d2a0;--shaft2:#c08b4e;--wrap:#2b0a12;--stripe:#d90429;--ring:#f2b705;--ferrule:#f5efe0;--tip:#7ec8e3;--butt:#12060a"
+         aria-label="Shooting cue">
+    <span class="ctl-label shoot-label">SHOOT</span>
+    <div id="shootCue" class="shoot-cue" role="slider"
+         aria-label="Shooting cue stick. Pull it down to set power, release to shoot; push back up to near-zero to cancel."
+         aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-disabled="false" tabindex="0">
+      <div id="shootCueFill" class="shoot-cue-fill" aria-hidden="true"></div>
+      <div class="shoot-cue-ball" aria-hidden="true"><span></span></div>
+      <div id="shootCueStick" class="shoot-cue-stick" aria-hidden="true"></div>
+      <div class="shoot-cue-grip" aria-hidden="true">↕</div>
+    </div>
+    <strong id="powerValue">0%</strong>
+  </aside>
+
+  <!-- bottom-left spin, bottom cue-rack / place buttons -->
   <div class="spin-wrap">
     <span class="ctl-label">SPIN</span>
     <span class="spin-caption">Follow ↑ · Draw ↓<br>Left ← · Right →</span>
@@ -386,6 +394,6 @@ canvas#table{display:block;width:100%;height:100%;touch-action:none}
 </section>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="game.js?v=6"></script>
+<script src="game.js?v=7"></script>
 </body>
 </html>
