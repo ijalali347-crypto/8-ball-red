@@ -107,6 +107,119 @@ function aimWheelDelta(prevPointerAngle, currPointerAngle, sensitivity) {
   return normalizeAngle(currPointerAngle - prevPointerAngle) * sens;
 }
 
+// ---------- Real rolling balls: 3D orientation + angular velocity ----------
+// Coordinates: x right, y down (table plane), z out of the felt toward the
+// viewer. A ball rolling without slipping has angular velocity
+//   omega = (-vy, vx, 0) / R
+// so the top of the ball moves with the ball and the contact point is still.
+// Each ball carries a unit quaternion `orient` (ball-local -> world) and an
+// angular velocity vector `angVel` (rad/s). Rendering projects the stripe
+// band / number spots / cue dots from this orientation, so balls visibly
+// roll and spin like real balls instead of sliding with a fixed picture.
+const SETTLE_ANGULAR = 0.35;   // rad/s below which spin counts as finished
+const SETTLE_TIMEOUT = 25;     // s hard safety so a shot can never soft-lock
+const quatIdentity = () => ({ w: 1, x: 0, y: 0, z: 0 });
+function quatNormalize(q) {
+  const n = Math.hypot(q.w, q.x, q.y, q.z) || 1;
+  q.w /= n; q.x /= n; q.y /= n; q.z /= n;
+  return q;
+}
+function quatMultiply(a, b) { // a after b (world-frame premultiply: a ⊗ b)
+  return {
+    w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+    x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+    y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+    z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w
+  };
+}
+function quatFromAxisAngle(ax, ay, az, angle) {
+  const len = Math.hypot(ax, ay, az);
+  if (!len || !angle) return quatIdentity();
+  const s = Math.sin(angle / 2) / len;
+  return { w: Math.cos(angle / 2), x: ax * s, y: ay * s, z: az * s };
+}
+function quatRotate(q, v) { // rotate vector v by unit quaternion q
+  const { w, x, y, z } = q;
+  const ix =  w * v.x + y * v.z - z * v.y;
+  const iy =  w * v.y + z * v.x - x * v.z;
+  const iz =  w * v.z + x * v.y - y * v.x;
+  const iw = -x * v.x - y * v.y - z * v.z;
+  return {
+    x: ix * w + iw * -x + iy * -z - iz * -y,
+    y: iy * w + iw * -y + iz * -x - ix * -z,
+    z: iz * w + iw * -z + ix * -y - iy * -x
+  };
+}
+// Deterministic varied starting orientations so the rack looks natural.
+function initialOrientation(id) {
+  if (id === 0) return quatFromAxisAngle(0, 1, 0, 0.6);
+  let q = quatFromAxisAngle(0, 1, 0, id * 0.83);
+  q = quatMultiply(quatFromAxisAngle(1, 0, 0, Math.sin(id * 2.39) * 0.9), q);
+  q = quatMultiply(quatFromAxisAngle(0, 0, 1, Math.cos(id * 1.71) * 0.7), q);
+  return quatNormalize(q);
+}
+const rollAngularVelocity = (vx, vy) => ({ x: -vy / BALL_R, y: vx / BALL_R, z: 0 });
+const angularSpeed = (b) => (b && b.angVel) ? Math.hypot(b.angVel.x, b.angVel.y, b.angVel.z) : 0;
+function ensureBallSpin(b) {
+  if (!b.orient) b.orient = initialOrientation(b.id || 0);
+  if (!b.angVel) b.angVel = { x: 0, y: 0, z: 0 };
+  return b;
+}
+// Advance one ball's spin/roll for dt. While it travels, angular velocity
+// grips toward true rolling (cue-ball english blends in, side spin decays);
+// once it stops travelling, any remaining spin visibly spins down in place.
+function updateBallSpin(b, dt) {
+  ensureBallSpin(b);
+  if (!b.active) { b.angVel.x = 0; b.angVel.y = 0; b.angVel.z = 0; return; }
+  const speed = Math.hypot(b.vx, b.vy);
+  if (speed > 0) {
+    const roll = rollAngularVelocity(b.vx, b.vy);
+    const grip = 1 - Math.exp(-(b.id === 0 ? 5.5 : 14) * dt);
+    b.angVel.x += (roll.x - b.angVel.x) * grip;
+    b.angVel.y += (roll.y - b.angVel.y) * grip;
+    b.angVel.z *= Math.exp(-1.4 * dt); // side english wears off on the cloth
+  } else {
+    const decay = Math.exp(-2.4 * dt); // spin-down in place
+    b.angVel.x *= decay; b.angVel.y *= decay; b.angVel.z *= decay;
+    if (angularSpeed(b) < SETTLE_ANGULAR) { b.angVel.x = 0; b.angVel.y = 0; b.angVel.z = 0; }
+  }
+  const w = angularSpeed(b);
+  if (w > 0) {
+    const dq = quatFromAxisAngle(b.angVel.x, b.angVel.y, b.angVel.z, w * dt);
+    b.orient = quatNormalize(quatMultiply(dq, b.orient));
+  }
+}
+// A shot is finished only when every ball has stopped travelling AND
+// finished spinning. Controls/turn wait for this.
+function ballsSettled(s) {
+  return s.balls.every(b => !b.active ||
+    (b.vx === 0 && b.vy === 0 && angularSpeed(b) < SETTLE_ANGULAR));
+}
+
+// ---------- Pull-and-release shooting (no SHOOT button) ----------
+// Pull fraction 0..1 -> power 0..100 with fine control at low power.
+function pullPowerFromFraction(frac) {
+  const f = clamp(Number.isFinite(frac) ? frac : 0, 0, 1);
+  return Math.round(100 * (0.22 * f + 0.78 * f * f));
+}
+const PULL_MIN_POWER = 4; // release below this cancels the shot
+const pullReleaseShoots = (power) => isNum(power, PULL_MIN_POWER, 100);
+
+// ---------- Adaptive render resolution ----------
+// Start at up to 3x device pixels for a crisp standard look; if frames run
+// consistently slow, step down a tier to keep play smooth (never step up
+// mid-game, so it cannot oscillate).
+const DPR_TIERS = [3, 2, 1.5, 1];
+function initialDprTier(deviceDpr) {
+  const d = Number.isFinite(deviceDpr) && deviceDpr > 0 ? deviceDpr : 1;
+  return Math.min(d, DPR_TIERS[0]);
+}
+function nextDprTier(current, avgFrameMs) {
+  if (!(avgFrameMs > 26)) return current; // smooth enough: keep quality
+  for (const tier of DPR_TIERS) if (tier < current - 0.01) return tier;
+  return current;
+}
+
 // ---------- View transform (landscape table / portrait vertical table) ----------
 // One logical physics table (1000x560). Landscape renders it as-is;
 // portrait rotates it so the rack is at the top and the cue ball at the
@@ -157,14 +270,13 @@ function trayState(s, player) {
 // ---------- Rack / state ----------
 const RACK_ROWS = [[1], [9, 2], [3, 8, 10], [11, 4, 12, 5], [6, 13, 7, 14, 15]];
 function createRack() {
-  const balls = [{ id: 0, x: 262, y: TABLE.cy, vx: 0, vy: 0, active: true }];
+  const mk = (id, x, y) => ({ id, x, y, vx: 0, vy: 0, active: true,
+    orient: initialOrientation(id), angVel: { x: 0, y: 0, z: 0 } });
+  const balls = [mk(0, 262, TABLE.cy)];
   const apexX = 712, dx = BALL_R * 1.74, dy = BALL_R * 2.02;
   RACK_ROWS.forEach((row, r) => {
     row.forEach((id, i) => {
-      balls.push({
-        id, x: apexX + r * dx, y: TABLE.cy + (i - r / 2) * dy,
-        vx: 0, vy: 0, active: true
-      });
+      balls.push(mk(id, apexX + r * dx, TABLE.cy + (i - r / 2) * dy));
     });
   });
   return balls.sort((a, b) => a.id - b.id);
@@ -188,6 +300,7 @@ function createGameState(names, tableId, cueIds) {
     names: [String(names && names[0] || 'Player 1').slice(0, 16),
             String(names && names[1] || 'Player 2').slice(0, 16)],
     shot: null,                 // {firstContact, pocketed:[], scratch, wasBreak, clearedBefore}
+    movingTime: 0,              // s since the shot; settle timeout safety
     spin: { x: 0, y: 0, dirX: 1, dirY: 0, applied: true } // simplified english
   };
 }
@@ -198,7 +311,8 @@ const remainingOf = (s, player) => {
   if (!g) return [];
   return s.balls.filter(b => b.active && groupOf(b.id) === g).map(b => b.id);
 };
-const ballsMoving = (s) => s.balls.some(b => b.active && (b.vx !== 0 || b.vy !== 0));
+// Moving = travelling OR still spinning: the turn waits for both to finish.
+const ballsMoving = (s) => !ballsSettled(s);
 
 function validCueSpot(s, x, y) {
   if (x < TABLE.left + BALL_R || x > TABLE.right - BALL_R ||
@@ -224,6 +338,16 @@ function findFreeCueSpot(s) {
 function stepPhysics(s, dt, events) {
   const FRICTION = 0.62;        // exponential rolling decay /s
   const STOP = 7;               // px/s below which a ball stops
+  if (s.phase === 'moving') {
+    s.movingTime = (s.movingTime || 0) + dt;
+    if (s.movingTime > SETTLE_TIMEOUT) { // hard safety: never soft-lock a turn
+      for (const b of s.balls) {
+        b.vx = 0; b.vy = 0;
+        if (b.angVel) { b.angVel.x = 0; b.angVel.y = 0; b.angVel.z = 0; }
+      }
+      return;
+    }
+  }
   for (const b of s.balls) {
     if (!b.active) continue;
     b.x += b.vx * dt; b.y += b.vy * dt;
@@ -237,6 +361,7 @@ function stepPhysics(s, dt, events) {
     for (const p of POCKETS) {
       if (Math.hypot(b.x - p.x, b.y - p.y) < p.r - 3) {
         b.active = false; b.vx = 0; b.vy = 0;
+        if (b.angVel) { b.angVel.x = 0; b.angVel.y = 0; b.angVel.z = 0; }
         if (events) events.push({ type: 'pocket', id: b.id, x: p.x, y: p.y });
         if (s.shot) {
           if (b.id === 0) s.shot.scratch = true;
@@ -298,6 +423,8 @@ function stepPhysics(s, dt, events) {
       }
     }
   }
+  // Real rolling/spinning: orientation follows travel + english every step.
+  for (const b of s.balls) updateBallSpin(b, dt);
 }
 
 function shoot(s, angle, power, spin) {
@@ -311,6 +438,15 @@ function shoot(s, angle, power, spin) {
     y: isNum(sp.y, -1, 1) ? sp.y : 0,
     dirX: Math.cos(angle), dirY: Math.sin(angle), applied: false
   };
+  // Visible english from the strike: centre hit starts mostly sliding and
+  // grips into a roll; follow adds top-spin, draw adds back-spin, side
+  // english spins the cue ball about the vertical axis.
+  ensureBallSpin(cue);
+  const roll = rollAngularVelocity(cue.vx, cue.vy);
+  const followFactor = 0.15 + s.spin.y * 1.1;
+  cue.angVel = { x: roll.x * followFactor, y: roll.y * followFactor,
+                 z: -s.spin.x * 16 };
+  s.movingTime = 0;
   s.shot = {
     firstContact: null, pocketed: [], scratch: false,
     wasBreak: s.isBreak,
@@ -340,6 +476,7 @@ function respot8(s) {
       }
   }
   eight.active = true; eight.vx = 0; eight.vy = 0;
+  if (eight.angVel) { eight.angVel.x = 0; eight.angVel.y = 0; eight.angVel.z = 0; }
 }
 
 function evaluateShot(s) {
@@ -421,6 +558,7 @@ function foulTurn(s, reason) {
   s.breakPlacement = false;
   const cue = cueBall(s);
   cue.active = true; cue.vx = 0; cue.vy = 0;
+  if (cue.angVel) { cue.angVel.x = 0; cue.angVel.y = 0; cue.angVel.z = 0; }
   const spot = findFreeCueSpot(s);
   cue.x = spot.x; cue.y = spot.y;
   s.message = `${reason} Ball in hand for ${s.names[opp]}.`;
@@ -485,7 +623,10 @@ function applySerializedState(s, data) {
     if (!s.balls[i]) return;
     s.balls[i].x = b.x; s.balls[i].y = b.y; s.balls[i].active = b.active;
     s.balls[i].vx = 0; s.balls[i].vy = 0;
+    ensureBallSpin(s.balls[i]); // orientation stays local; host reconciles positions
+    s.balls[i].angVel.x = 0; s.balls[i].angVel.y = 0; s.balls[i].angVel.z = 0;
   });
+  s.movingTime = 0;
   s.turn = data.turn; s.groups = data.groups; s.phase = data.phase;
   s.isBreak = !!data.isBreak; s.breakPlacement = !!data.breakPlacement;
   s.winner = (data.winner === 0 || data.winner === 1) ? data.winner : null;
@@ -508,7 +649,12 @@ if (typeof module !== 'undefined' && module.exports) {
     DIFFICULTY, validDifficulty, aiParamsFor,
     CUES, CUE_IDS, validCueId, cueById, normalizeAngle, aimWheelDelta,
     makeView, logicalToDisplay, displayToLogical, logicalAimToDisplay,
-    displayAimToLogical, isWrongTarget, trayState };
+    displayAimToLogical, isWrongTarget, trayState,
+    quatIdentity, quatNormalize, quatMultiply, quatFromAxisAngle, quatRotate,
+    initialOrientation, rollAngularVelocity, angularSpeed, updateBallSpin,
+    ballsSettled, SETTLE_ANGULAR, SETTLE_TIMEOUT,
+    pullPowerFromFraction, PULL_MIN_POWER, pullReleaseShoots,
+    DPR_TIERS, initialDprTier, nextDprTier };
 }
 
 // ================= Browser app =================
@@ -517,7 +663,7 @@ if (typeof document !== 'undefined') {
   const canvas = $('table'), ctx = canvas.getContext('2d');
   let state = createGameState(['Player 1', 'Player 2']);
   let scores = [0, 0];
-  let aimAngle = 0, power = 55;
+  let aimAngle = 0, power = 0; // pull-and-release: power starts at zero each turn
   let spin = { x: 0, y: 0 };
   let effects = [], striking = null, toastTimer = null, lastToastMsg = '';
   let turnKey = '', turnStartedAt = Date.now();
@@ -618,6 +764,48 @@ if (typeof document !== 'undefined') {
     dot.style.left = (50 + spin.x * 36) + '%';
     dot.style.top = (50 - spin.y * 36) + '%';
   }
+  // Pull-and-release shooting (no SHOOT button): pull the power bar or the
+  // cue stick back, release to strike; pull back to near-zero to cancel.
+  let pullHintSeen = false;
+  try { pullHintSeen = localStorage.getItem('8ballred-pull-hint') === 'seen'; } catch (e) {}
+  function markPullHintSeen() {
+    if (pullHintSeen) return;
+    pullHintSeen = true;
+    try { localStorage.setItem('8ballred-pull-hint', 'seen'); } catch (e) {}
+    syncPullHint();
+  }
+  function syncPullHint() {
+    const el = $('pullHint');
+    if (!el) return;
+    const show = !pullHintSeen && isPlaying && state.phase === 'aim' && humanTurn() && !striking;
+    el.classList.toggle('hidden', !show);
+  }
+  function fireShot() {
+    if (state.phase !== 'aim' || !humanTurn() || striking || guestShotSent) return false;
+    if (!pullReleaseShoots(power)) return false;
+    markPullHintSeen();
+    const shotPower = power;
+    if (mode === 'online' && onlineRole === 'guest') {
+      if (!onlineConnected) {
+        setOnlineStatus('Not connected — join a room first. Local modes still work.');
+        power = 0; syncPowerUI();
+        return false;
+      }
+      send({ type: 'shoot', angle: aimAngle, power: shotPower, spinX: spin.x, spinY: spin.y, cueId: selectedCueId });
+      guestShotSent = true;
+      power = 0; syncPowerUI(); updateUI(); // host broadcasts the shot/state back
+    } else {
+      doShoot(aimAngle, shotPower);
+      power = 0; syncPowerUI();
+    }
+    return true;
+  }
+  function cancelPull() { // released below the threshold: no shot, power resets
+    power = 0; syncPowerUI(); sendAimThrottled();
+  }
+  function releasePull() {
+    if (!fireShot()) cancelPull();
+  }
 
   function resetAimToRack() {
     const cue = cueBall(state);
@@ -635,7 +823,7 @@ if (typeof document !== 'undefined') {
       (mode === 'online' && onlineRole === 'guest') ? [oppCue, selectedCueId]
                                                      : [selectedCueId, oppCue]);
     if (!keepScores) scores = [0, 0];
-    guestAim = null; spin = { x: 0, y: 0 }; effects = []; striking = null; prevGroups = [null, null];
+    guestAim = null; spin = { x: 0, y: 0 }; power = 0; effects = []; striking = null; prevGroups = [null, null];
     syncSpinUI(); syncPowerUI();
     resetAimToRack();
     state.message = state.isBreak ? 'Place the cue ball behind the line, then break!' : '';
@@ -710,7 +898,10 @@ if (typeof document !== 'undefined') {
     }
     const banner = $('banner');
     if (state.phase === 'gameOver') banner.textContent = `🏆 ${state.names[state.winner]} wins the game! Tap Rematch.`;
-    else if (state.phase === 'moving') banner.textContent = 'Balls rolling…';
+    else if (state.phase === 'moving') {
+      const travelling = state.balls.some(b => b.active && (b.vx !== 0 || b.vy !== 0));
+      banner.textContent = travelling ? 'Balls rolling…' : 'Ball spinning — wait for it to settle…';
+    }
     else if (state.phase === 'ballInHand')
       banner.textContent = `${state.names[state.turn]}: place the cue ball${state.breakPlacement ? ' behind the line' : ''}`;
     else banner.textContent = `${state.names[state.turn]} to shoot${state.isBreak ? ' — break!' : ''}` +
@@ -719,7 +910,7 @@ if (typeof document !== 'undefined') {
     $('tableName').textContent = '🏙️ ' + currentTheme().name;
     applyThemeAccent();
     $('powerValue').textContent = Math.round(power) + '%';
-    $('shootBtn').disabled = !(state.phase === 'aim' && humanTurn() && !guestShotSent && !striking);
+    syncPullHint();
     // win overlay + foul toast
     const over = state.phase === 'gameOver' && state.winner !== null;
     $('winOverlay').classList.toggle('hidden', !over);
@@ -761,6 +952,10 @@ if (typeof document !== 'undefined') {
   // Fixed logical table coordinates (1000x560); rendering letterboxes the
   // table into the full viewport so it is as large as possible, undistorted.
   let view = makeView(1000, 560, 1);
+  // Crisp standard look: render up to 3x device pixels, stepping down a
+  // tier only if frames run consistently slow (see frame loop).
+  let renderDpr = initialDprTier(window.devicePixelRatio || 1);
+  let frameMsEma = 16, slowFrames = 0;
   function resize() {
     // Portrait = vertical table with side rail; landscape = horizontal.
     // Set the body class first so CSS reserves the rail/control areas,
@@ -770,7 +965,7 @@ if (typeof document !== 'undefined') {
     document.body.dataset.orientation = portrait ? 'portrait' : 'landscape';
     const w = canvas.clientWidth || window.innerWidth || TABLE.w;
     const h = canvas.clientHeight || window.innerHeight || TABLE.h;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, renderDpr);
     canvas.width = Math.max(1, Math.round(w * dpr));
     canvas.height = Math.max(1, Math.round(h * dpr));
     view = makeView(w, h, dpr);
@@ -810,36 +1005,165 @@ if (typeof document !== 'undefined') {
     return { cue, dx, dy, t: Math.min(bestT, wallT), hitBall: bestT <= wallT ? hitBall : null };
   }
 
-  function drawBall(b) {
-    const g = ctx.createRadialGradient(b.x - 5, b.y - 6, 2, b.x, b.y, BALL_R + 2);
-    if (b.id === 0) { g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#cfd4d1'); }
-    else if (b.id > 8) { g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#d8dcd9'); }
-    else { g.addColorStop(0, '#ffffffcc'); g.addColorStop(0.25, BALL_COLORS[b.id]); g.addColorStop(1, BALL_COLORS[b.id]); }
-    ctx.beginPath(); ctx.arc(b.x, b.y, BALL_R, 0, Math.PI * 2);
-    ctx.fillStyle = g; ctx.fill();
+  // ----- realistic rolling-ball rendering -----
+  // Fixed light (screen upper-left; compensated for the portrait rotation so
+  // the highlight/shadow stay put while the ball surface rolls under them).
+  const lightDir = () => view.portrait ? { x: 0.62, y: -0.45 } : { x: -0.45, y: -0.62 };
+  function shade(hex, f) { // f<1 darker, f>1 toward white
+    const n = parseInt(hex.slice(1), 16);
+    let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    if (f <= 1) { r *= f; g *= f; b *= f; }
+    else { const k = Math.min(f - 1, 1); r += (255 - r) * k; g += (255 - g) * k; b += (255 - b) * k; }
+    return 'rgb(' + Math.round(r) + ',' + Math.round(g) + ',' + Math.round(b) + ')';
+  }
+  // Project a ball-local unit direction through the ball's orientation.
+  // Returns screen offset (logical units), depth z (toward viewer), and the
+  // projected local "up" angle so numbers rotate with the surface.
+  function projectFeature(b, local) {
+    const w = quatRotate(b.orient, local);
+    const up = quatRotate(b.orient, { x: 0, y: -1, z: 0 });
+    return { x: b.x + w.x * BALL_R, y: b.y + w.y * BALL_R, z: w.z,
+             upAngle: Math.atan2(up.y, up.x) + Math.PI / 2 };
+  }
+  function drawNumberSpot(b, local) {
+    const p = projectFeature(b, local);
+    if (p.z < 0.06) return; // on the far side of the ball
+    const squash = Math.max(p.z, 0.12); // foreshorten near the limb
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.upAngle);
+    ctx.globalAlpha = clamp(0.25 + p.z * 0.95, 0, 1);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, BALL_R * 0.56 * squash, BALL_R * 0.56, 0, 0, Math.PI * 2);
+    const spot = ctx.createRadialGradient(-2, -3, 1, 0, 0, BALL_R * 0.6);
+    spot.addColorStop(0, '#ffffff'); spot.addColorStop(1, '#d9d4c8');
+    ctx.fillStyle = spot; ctx.fill();
+    if (p.z > 0.34) { // number readable only when reasonably facing us
+      ctx.fillStyle = '#141414';
+      ctx.font = '800 ' + (b.id > 9 ? 10.5 : 12.5) + 'px system-ui';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.save(); ctx.scale(squash, 1); ctx.fillText(String(b.id), 0, 0.5); ctx.restore();
+    }
+    ctx.restore();
+  }
+  function drawStripeBand(b) {
+    // Band = local |y| <= 0.55. Project both boundary circles (sampled) and
+    // fill the strip between them; clip to the sphere silhouette.
+    const edge = 0.55, ring = Math.sqrt(1 - edge * edge), N = 40;
+    const boundary = (sign) => {
+      const pts = [];
+      for (let i = 0; i <= N; i++) {
+        const t = i / N * Math.PI * 2;
+        const w = quatRotate(b.orient,
+          { x: ring * Math.cos(t), y: sign * edge, z: ring * Math.sin(t) });
+        pts.push({ x: b.x + w.x * BALL_R, y: b.y + w.y * BALL_R, z: w.z });
+      }
+      return pts;
+    };
+    const top = boundary(-1), bottom = boundary(1);
     ctx.save();
     ctx.beginPath(); ctx.arc(b.x, b.y, BALL_R, 0, Math.PI * 2); ctx.clip();
-    if (b.id > 8) { ctx.fillStyle = BALL_COLORS[b.id]; ctx.fillRect(b.x - BALL_R, b.y - BALL_R * 0.55, BALL_R * 2, BALL_R * 1.1); }
+    ctx.beginPath();
+    top.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+    for (let i = N; i >= 0; i--) ctx.lineTo(bottom[i].x, bottom[i].y);
+    ctx.closePath();
+    const L = lightDir();
+    const grad = ctx.createRadialGradient(
+      b.x + L.x * BALL_R * 0.7, b.y + L.y * BALL_R * 0.7, 2, b.x, b.y, BALL_R * 1.25);
+    grad.addColorStop(0, shade(BALL_COLORS[b.id], 1.45));
+    grad.addColorStop(0.45, BALL_COLORS[b.id]);
+    grad.addColorStop(1, shade(BALL_COLORS[b.id], 0.5));
+    ctx.fillStyle = grad; ctx.fill();
+    ctx.restore();
+  }
+  const CUE_DOTS = [
+    { x: 1, y: 0, z: 0 }, { x: -1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 },
+    { x: 0, y: -1, z: 0 }, { x: 0, y: 0, z: 1 }, { x: 0, y: 0, z: -1 }
+  ];
+  function drawBall(b) {
+    ensureBallSpin(b);
+    const L = lightDir();
+    const isStripe = b.id > 8;
+    const base = b.id === 0 ? '#f4f1e8' : isStripe ? '#f4f1e8' : BALL_COLORS[b.id];
+    // sphere body with fixed-light shading
+    const g = ctx.createRadialGradient(
+      b.x + L.x * BALL_R * 0.72, b.y + L.y * BALL_R * 0.72, 1.5,
+      b.x, b.y, BALL_R * 1.28);
+    g.addColorStop(0, shade(base, 1.5));
+    g.addColorStop(0.38, base);
+    g.addColorStop(0.82, shade(base, 0.68));
+    g.addColorStop(1, shade(base, 0.42));
+    ctx.beginPath(); ctx.arc(b.x, b.y, BALL_R, 0, Math.PI * 2);
+    ctx.fillStyle = g; ctx.fill();
+    // surface features rolling with the ball
+    if (isStripe) drawStripeBand(b);
+    if (b.id !== 0) {
+      drawNumberSpot(b, { x: 1, y: 0, z: 0 });
+      drawNumberSpot(b, { x: -1, y: 0, z: 0 });
+    } else {
+      for (const d of CUE_DOTS) { // red dots make cue-ball spin visible
+        const p = projectFeature(b, d);
+        if (p.z < 0.08) continue;
+        ctx.save();
+        ctx.globalAlpha = clamp(0.2 + p.z, 0, 1);
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y, 2.5 * Math.max(p.z, 0.15), 2.5, p.upAngle, 0, Math.PI * 2);
+        ctx.fillStyle = '#d90429'; ctx.fill();
+        ctx.restore();
+      }
+    }
+    // limb shading + rim light (fixed to the light, not the surface)
+    ctx.save();
+    ctx.beginPath(); ctx.arc(b.x, b.y, BALL_R, 0, Math.PI * 2); ctx.clip();
+    const limb = ctx.createRadialGradient(b.x, b.y, BALL_R * 0.62, b.x, b.y, BALL_R);
+    limb.addColorStop(0, 'rgba(0,0,0,0)'); limb.addColorStop(1, 'rgba(0,0,0,.34)');
+    ctx.fillStyle = limb; ctx.fillRect(b.x - BALL_R, b.y - BALL_R, BALL_R * 2, BALL_R * 2);
+    const bounce = ctx.createRadialGradient(
+      b.x - L.x * BALL_R * 0.95, b.y - L.y * BALL_R * 0.95, 1,
+      b.x - L.x * BALL_R * 0.95, b.y - L.y * BALL_R * 0.95, BALL_R * 0.9);
+    bounce.addColorStop(0, 'rgba(255,255,255,.20)'); bounce.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = bounce; ctx.fillRect(b.x - BALL_R, b.y - BALL_R, BALL_R * 2, BALL_R * 2);
     ctx.restore();
     ctx.beginPath(); ctx.arc(b.x, b.y, BALL_R, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1; ctx.stroke();
-    if (b.id !== 0) {
-      ctx.beginPath(); ctx.arc(b.x, b.y, BALL_R * 0.58, 0, Math.PI * 2);
-      ctx.fillStyle = '#fff'; ctx.fill();
-      ctx.fillStyle = '#111'; ctx.font = `800 ${b.id > 9 ? 11 : 13}px system-ui`;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.save(); ctx.translate(b.x, b.y);
-      if (view.portrait) ctx.rotate(Math.PI / 2); // keep numbers upright
-      ctx.fillText(String(b.id), 0, 0.5); ctx.restore();
-    } else {
-      ctx.beginPath(); ctx.arc(b.x + 5, b.y - 4, 2.2, 0, Math.PI * 2);
-      ctx.fillStyle = '#d92b2b'; ctx.fill();
-    }
-    // glossy specular highlight
-    const hl = ctx.createRadialGradient(b.x - 5, b.y - 7, 0.5, b.x - 5, b.y - 7, 8);
-    hl.addColorStop(0, 'rgba(255,255,255,.95)'); hl.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.beginPath(); ctx.ellipse(b.x - 5, b.y - 7, 6.5, 4.2, -0.6, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(0,0,0,.38)'; ctx.lineWidth = 1; ctx.stroke();
+    // glossy specular highlight (does not rotate with the ball)
+    const hx = b.x + L.x * BALL_R * 0.52, hy = b.y + L.y * BALL_R * 0.52;
+    const hl = ctx.createRadialGradient(hx, hy, 0.4, hx, hy, 7.5);
+    hl.addColorStop(0, 'rgba(255,255,255,.96)');
+    hl.addColorStop(0.35, 'rgba(255,255,255,.42)');
+    hl.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.beginPath();
+    ctx.ellipse(hx, hy, 6.2, 4.0, Math.atan2(L.y, L.x) + Math.PI / 2, 0, Math.PI * 2);
     ctx.fillStyle = hl; ctx.fill();
+  }
+
+  // Felt texture generated once per theme (fine cloth speckle + fibres),
+  // tiled as a pattern so the cloth reads real at high resolution.
+  let feltPatternCache = { id: null, pattern: null };
+  function feltPattern(theme) {
+    if (feltPatternCache.id === theme.id && feltPatternCache.pattern)
+      return feltPatternCache.pattern;
+    try {
+      const c = document.createElement('canvas');
+      c.width = 140; c.height = 140;
+      const g = c.getContext('2d');
+      let seed = 1234567;
+      const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+      for (let i = 0; i < 5200; i++) {
+        const x = rnd() * 140, y = rnd() * 140;
+        g.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,.055)' : 'rgba(0,0,0,.07)';
+        g.fillRect(x, y, 1.3, 1.3);
+      }
+      g.strokeStyle = 'rgba(255,255,255,.035)'; g.lineWidth = 1;
+      for (let i = 0; i < 260; i++) {
+        const x = rnd() * 140, y = rnd() * 140, a = rnd() * Math.PI;
+        g.beginPath(); g.moveTo(x, y);
+        g.lineTo(x + Math.cos(a) * 5, y + Math.sin(a) * 5); g.stroke();
+      }
+      const pattern = ctx.createPattern(c, 'repeat');
+      feltPatternCache = { id: theme.id, pattern };
+      return pattern;
+    } catch (e) { return null; }
   }
 
   function draw() {
@@ -886,9 +1210,16 @@ if (typeof document !== 'undefined') {
     ctx.save();
     ctx.beginPath(); ctx.roundRect(TABLE.left - 26, TABLE.top - 26,
       TABLE.right - TABLE.left + 52, TABLE.bottom - TABLE.top + 52, 22); ctx.clip();
-    ctx.strokeStyle = 'rgba(255,255,255,.045)'; ctx.lineWidth = 1;
-    for (let x = TABLE.left - 20; x < TABLE.right + 20; x += 7) {
-      ctx.beginPath(); ctx.moveTo(x, TABLE.top - 26); ctx.lineTo(x + 14, TABLE.bottom + 26); ctx.stroke();
+    const feltTex = feltPattern(theme);
+    if (feltTex) {
+      ctx.fillStyle = feltTex;
+      ctx.fillRect(TABLE.left - 26, TABLE.top - 26,
+        TABLE.right - TABLE.left + 52, TABLE.bottom - TABLE.top + 52);
+    }
+    // brushed-cloth sheen bands (nap direction), very subtle
+    ctx.strokeStyle = 'rgba(255,255,255,.028)'; ctx.lineWidth = 9;
+    for (let x = TABLE.left - 40; x < TABLE.right + 60; x += 92) {
+      ctx.beginPath(); ctx.moveTo(x, TABLE.top - 26); ctx.lineTo(x + 30, TABLE.bottom + 26); ctx.stroke();
     }
     ctx.beginPath(); ctx.arc(TABLE.cx, TABLE.cy, 86, 0, Math.PI * 2);
     ctx.strokeStyle = theme.accent; ctx.globalAlpha = 0.28; ctx.lineWidth = 3; ctx.stroke();
@@ -926,25 +1257,31 @@ if (typeof document !== 'undefined') {
       if (i === 4) continue;
       const x = TABLE.left + (TABLE.right - TABLE.left) * i / 8;
       for (const y of [30, TABLE.h - 30]) {
-        ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI / 4); ctx.fillRect(-5, -5, 10, 10); ctx.restore();
+        ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI / 4); ctx.fillRect(-5, -5, 10, 10); ctx.fillStyle='rgba(255,255,255,.85)'; ctx.fillRect(-3.4,-3.4,3,3); ctx.fillStyle=theme.diamond; ctx.restore();
       }
     }
     for (let i = 1; i < 4; i++) {
       const y = TABLE.top + (TABLE.bottom - TABLE.top) * i / 4;
       for (const x of [30, TABLE.w - 30]) {
-        ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI / 4); ctx.fillRect(-5, -5, 10, 10); ctx.restore();
+        ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI / 4); ctx.fillRect(-5, -5, 10, 10); ctx.fillStyle='rgba(255,255,255,.85)'; ctx.fillRect(-3.4,-3.4,3,3); ctx.fillStyle=theme.diamond; ctx.restore();
       }
     }
-    // pockets
+    // pockets: leather rim, deep inner shadow, metal accent ring
     for (const p of POCKETS) {
-      ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 9, 0, Math.PI * 2);
-      ctx.fillStyle = '#12060a'; ctx.fill();
-      ctx.strokeStyle = theme.accent; ctx.globalAlpha = 0.85; ctx.lineWidth = 3; ctx.stroke(); ctx.globalAlpha = 1;
-      const pg = ctx.createRadialGradient(p.x - 4, p.y - 5, 2, p.x, p.y, p.r + 4);
-      pg.addColorStop(0, '#2a2a2e'); pg.addColorStop(0.45, '#050505'); pg.addColorStop(1, '#000');
+      const rim = ctx.createRadialGradient(p.x - 6, p.y - 7, 3, p.x, p.y, p.r + 11);
+      rim.addColorStop(0, '#4a2c20'); rim.addColorStop(0.7, '#241109'); rim.addColorStop(1, '#12060a');
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 10, 0, Math.PI * 2);
+      ctx.fillStyle = rim; ctx.fill();
+      ctx.strokeStyle = theme.accent; ctx.globalAlpha = 0.8; ctx.lineWidth = 2.5; ctx.stroke(); ctx.globalAlpha = 1;
+      const pg = ctx.createRadialGradient(p.x + 3, p.y + 4, 1, p.x, p.y, p.r + 5);
+      pg.addColorStop(0, '#000'); pg.addColorStop(0.55, '#030303');
+      pg.addColorStop(0.88, '#1c1c20'); pg.addColorStop(1, '#333338');
       ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 4, 0, Math.PI * 2); ctx.fillStyle = pg; ctx.fill();
-      ctx.beginPath(); ctx.arc(p.x, p.y, p.r - 5, Math.PI * 0.15, Math.PI * 0.85);
-      ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 3; ctx.stroke();
+      // inner wall shadow at top, faint catch-light at bottom lip
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r - 1, Math.PI * 1.05, Math.PI * 1.95);
+      ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.lineWidth = 6; ctx.stroke();
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r - 4, Math.PI * 0.18, Math.PI * 0.82);
+      ctx.strokeStyle = 'rgba(255,255,255,.20)'; ctx.lineWidth = 3; ctx.stroke();
     }
 
     const showAim = state.phase === 'aim' && (humanTurn() || guestAim);
@@ -1013,11 +1350,30 @@ if (typeof document !== 'undefined') {
       ctx.beginPath(); ctx.arc(cue.x, cue.y, BALL_R + 8, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
     }
-    // shadows then balls
+    // soft contact shadows (offset away from the fixed light), then balls;
+    // a very subtle streak behind very fast balls keeps motion readable
+    const L = lightDir();
     for (const b of state.balls) {
       if (!b.active) continue;
-      ctx.beginPath(); ctx.ellipse(b.x + 3, b.y + 5, BALL_R, BALL_R * 0.82, 0, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fill();
+      const sp = Math.hypot(b.vx, b.vy);
+      if (sp > 720) {
+        const ux = b.vx / sp, uy = b.vy / sp, len = Math.min(46, sp * 0.045);
+        const streak = ctx.createLinearGradient(b.x, b.y, b.x - ux * len, b.y - uy * len);
+        streak.addColorStop(0, 'rgba(255,255,255,.13)');
+        streak.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.strokeStyle = streak; ctx.lineWidth = BALL_R * 1.25; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(b.x - ux * BALL_R * 0.6, b.y - uy * BALL_R * 0.6);
+        ctx.lineTo(b.x - ux * len, b.y - uy * len); ctx.stroke();
+      }
+      const sx = b.x - L.x * 5, sy = b.y - L.y * 5 + 2;
+      const sh = ctx.createRadialGradient(sx, sy, 2, sx, sy, BALL_R * 1.18);
+      sh.addColorStop(0, 'rgba(0,0,0,.42)'); sh.addColorStop(0.72, 'rgba(0,0,0,.22)');
+      sh.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.beginPath(); ctx.ellipse(sx, sy, BALL_R * 1.14, BALL_R * 0.94, 0, 0, Math.PI * 2);
+      ctx.fillStyle = sh; ctx.fill();
+      // tight ambient occlusion right under the ball
+      ctx.beginPath(); ctx.ellipse(b.x, b.y + 2, BALL_R * 0.82, BALL_R * 0.66, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0,0,0,.20)'; ctx.fill();
     }
     for (const b of state.balls) if (b.active) drawBall(b);
     if (showAim) { // red no-entry marker over a wrong-group target
@@ -1055,8 +1411,19 @@ if (typeof document !== 'undefined') {
   let lastTs = 0, accumulator = 0;
   function frame(ts) {
     requestAnimationFrame(frame);
-    const dt = Math.min((ts - lastTs) / 1000 || 0, 0.05);
+    const rawMs = lastTs ? ts - lastTs : 16;
+    const dt = Math.min(rawMs / 1000 || 0, 0.05);
     lastTs = ts;
+    // Adaptive quality: if frames run consistently slow, drop a resolution
+    // tier (3x -> 2x -> 1.5x -> 1x) so play stays smooth on weaker phones.
+    if (isPlaying && rawMs > 0 && rawMs < 250) {
+      frameMsEma = frameMsEma * 0.92 + rawMs * 0.08;
+      if (frameMsEma > 26 && ++slowFrames > 90) {
+        const next = nextDprTier(renderDpr, frameMsEma);
+        slowFrames = 0; frameMsEma = 16;
+        if (next !== renderDpr) { renderDpr = next; resize(); }
+      } else if (frameMsEma <= 26) slowFrames = 0;
+    }
     if (state.phase === 'moving') {
       accumulator += dt;
       const step = 1 / 240;
@@ -1077,9 +1444,16 @@ if (typeof document !== 'undefined') {
           else if (e.type === 'rail') sndRail();
         }
         accumulator -= step;
-        if (!ballsMoving(state)) break;
+        if (ballsSettled(state)) break;
       }
-      if (!ballsMoving(state) && state.phase === 'moving') onShotSettled();
+      // Turn resolves only once balls have stopped travelling AND spinning.
+      if (ballsSettled(state) && state.phase === 'moving') onShotSettled();
+      else if (state.phase === 'moving' &&
+               !state.balls.some(b => b.active && (b.vx !== 0 || b.vy !== 0))) {
+        const banner = $('banner');
+        const txt = 'Ball spinning — wait for it to settle…';
+        if (banner && banner.textContent !== txt) banner.textContent = txt;
+      }
     }
     // visual turn timer (30s, no penalty — just a gentle guide)
     const elapsed = (Date.now() - turnStartedAt) / 30000;
@@ -1100,7 +1474,7 @@ if (typeof document !== 'undefined') {
       if (state.winner === myIndex) lifetime.wins++;
       saveLifetime(); syncMenuStats();
     }
-    guestAim = null;
+    guestAim = null; power = 0; syncPowerUI();
     if (state.phase === 'aim') resetAimToRack();
     updateUI();
     if (mode === 'online' && onlineRole === 'host' && onlineConnected) broadcastState();
@@ -1132,15 +1506,53 @@ if (typeof document !== 'undefined') {
     return displayToLogical(view, px, py);
   }
   let dragging = false;
+  // Cue-pull gesture: touch on/near the cue stick (behind the cue ball,
+  // along the aim line) and drag backwards to pull, release to strike.
+  // Dragging anywhere else on the table aims, as before.
+  let cuePull = null; // {startProj} projection of touch along -aim at grab
+  function cuePullZone(p) {
+    if (state.phase !== 'aim') return false;
+    const cue = cueBall(state);
+    const dx = Math.cos(aimAngle), dy = Math.sin(aimAngle);
+    const rx = p.x - cue.x, ry = p.y - cue.y;
+    const along = rx * dx + ry * dy;          // <0 behind the ball
+    const perp = Math.abs(rx * -dy + ry * dx);
+    return along < -BALL_R * 0.4 && along > -430 && perp < 52;
+  }
   canvas.addEventListener('pointerdown', (ev) => {
-    if (!humanTurn()) return;
+    if (!humanTurn() || striking) return;
+    try { canvas.setPointerCapture(ev.pointerId); } catch (e) {}
+    const p = canvasPoint(ev);
+    if (state.phase === 'aim' && !guestShotSent && cuePullZone(p)) {
+      const cue = cueBall(state);
+      cuePull = { startProj: (p.x - cue.x) * -Math.cos(aimAngle) +
+                             (p.y - cue.y) * -Math.sin(aimAngle) };
+      return;
+    }
     dragging = true;
-    canvas.setPointerCapture(ev.pointerId);
     handleDrag(ev);
   });
-  canvas.addEventListener('pointermove', (ev) => { if (dragging) handleDrag(ev); });
-  canvas.addEventListener('pointerup', () => { dragging = false; });
-  canvas.addEventListener('pointercancel', () => { dragging = false; });
+  canvas.addEventListener('pointermove', (ev) => {
+    if (cuePull) {
+      const p = canvasPoint(ev);
+      const cue = cueBall(state);
+      const proj = (p.x - cue.x) * -Math.cos(aimAngle) +
+                   (p.y - cue.y) * -Math.sin(aimAngle);
+      const pulled = Math.max(0, proj - cuePull.startProj);
+      power = pullPowerFromFraction(pulled / 300); // ~300 table units = full pull
+      syncPowerUI(); sendAimThrottled();
+      return;
+    }
+    if (dragging) handleDrag(ev);
+  });
+  canvas.addEventListener('pointerup', () => {
+    if (cuePull) { cuePull = null; releasePull(); return; }
+    dragging = false;
+  });
+  canvas.addEventListener('pointercancel', () => {
+    if (cuePull) { cuePull = null; cancelPull(); }
+    dragging = false;
+  });
   function handleDrag(ev) {
     const p = canvasPoint(ev);
     if (state.phase === 'ballInHand') {
@@ -1226,28 +1638,52 @@ if (typeof document !== 'undefined') {
     if (ev.key === 'ArrowRight' || ev.key === 'ArrowUp') { ev.preventDefault(); fineAim(0.1); }
   });
 
-  // vertical power bar: drag up/down (foolproof: SHOOT button still fires)
+  // Power bar = pull handle: drag to pull (top bar in portrait, vertical
+  // bar in landscape), the cue stick pulls back with power, RELEASE to
+  // strike. Drag back to near-zero and release to cancel — no SHOOT button.
   const powerBar = $('powerBar');
   let powerDragging = false;
-  const setPowerFromEvent = (ev) => {
+  const powerFractionFromEvent = (ev) => {
     const r = powerBar.getBoundingClientRect();
-    power = view.portrait
-      ? clamp(Math.round(((ev.clientX - r.left) / r.width) * 100), 5, 100)
-      : clamp(Math.round((1 - (ev.clientY - r.top) / r.height) * 100), 5, 100);
+    return view.portrait
+      ? clamp((ev.clientX - r.left) / (r.width || 1), 0, 1)
+      : clamp(1 - (ev.clientY - r.top) / (r.height || 1), 0, 1);
+  };
+  const setPowerFromEvent = (ev) => {
+    power = pullPowerFromFraction(powerFractionFromEvent(ev));
     syncPowerUI(); sendAimThrottled();
   };
+  const canPull = () => humanTurn() && state.phase === 'aim' && !striking && !guestShotSent;
   powerBar.addEventListener('pointerdown', (ev) => {
-    if (!humanTurn() || state.phase !== 'aim') return;
-    powerDragging = true; powerBar.setPointerCapture(ev.pointerId); setPowerFromEvent(ev);
+    if (!canPull()) return;
+    ev.preventDefault();
+    powerDragging = true;
+    try { powerBar.setPointerCapture(ev.pointerId); } catch (e) {}
+    powerBar.classList.add('pulling');
+    setPowerFromEvent(ev);
   });
   powerBar.addEventListener('pointermove', (ev) => { if (powerDragging) setPowerFromEvent(ev); });
-  powerBar.addEventListener('pointerup', () => { powerDragging = false; });
-  powerBar.addEventListener('pointercancel', () => { powerDragging = false; });
+  const powerRelease = () => {
+    if (!powerDragging) return;
+    powerDragging = false;
+    powerBar.classList.remove('pulling');
+    releasePull(); // strike, or cancel if pulled back below the threshold
+  };
+  powerBar.addEventListener('pointerup', powerRelease);
+  powerBar.addEventListener('pointercancel', () => {
+    powerDragging = false; powerBar.classList.remove('pulling'); cancelPull();
+  });
   powerBar.addEventListener('keydown', (ev) => {
-    if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') {
+    // Keyboard accessibility (no visible button): arrows set power,
+    // Enter/Space release the shot at the current power.
+    if (ev.key === 'ArrowUp' || ev.key === 'ArrowRight' ||
+        ev.key === 'ArrowDown' || ev.key === 'ArrowLeft') {
       ev.preventDefault();
-      power = clamp(power + (ev.key === 'ArrowUp' ? 5 : -5), 5, 100);
+      const up = ev.key === 'ArrowUp' || ev.key === 'ArrowRight';
+      power = clamp(power + (up ? 5 : -5), 0, 100);
       syncPowerUI(); sendAimThrottled();
+    } else if ((ev.key === 'Enter' || ev.key === ' ') && canPull()) {
+      ev.preventDefault(); releasePull();
     }
   });
   // spin / english widget: drag the dot on the cue ball
@@ -1270,14 +1706,6 @@ if (typeof document !== 'undefined') {
   spinBall.addEventListener('pointerup', () => { spinDragging = false; });
   spinBall.addEventListener('pointercancel', () => { spinDragging = false; });
   $('spinReset').addEventListener('click', () => { spin = { x: 0, y: 0 }; syncSpinUI(); sendAimThrottled(); });
-  $('shootBtn').addEventListener('click', () => {
-    if (state.phase !== 'aim' || !humanTurn()) return;
-    if (mode === 'online' && onlineRole === 'guest') {
-      if (!onlineConnected) { setOnlineStatus('Not connected — join a room first. Local modes still work.'); return; }
-      send({ type: 'shoot', angle: aimAngle, power, spinX: spin.x, spinY: spin.y, cueId: selectedCueId });
-      guestShotSent = true; updateUI(); // host broadcasts the shot/state back
-    } else doShoot(aimAngle, power);
-  });
   $('placeBtn').addEventListener('click', () => {
     if (state.phase !== 'ballInHand' || !humanTurn()) return;
     const cue = cueBall(state);
@@ -1296,7 +1724,7 @@ if (typeof document !== 'undefined') {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
     if (e.key === 'ArrowLeft') fineAim(-0.18);
     else if (e.key === 'ArrowRight') fineAim(0.18);
-    else if (e.key === ' ' && state.phase === 'aim' && humanTurn()) { e.preventDefault(); $('shootBtn').click(); }
+    else if ((e.key === ' ' || e.key === 'Enter') && state.phase === 'aim' && humanTurn()) { e.preventDefault(); if (power < PULL_MIN_POWER) power = 55; releasePull(); }
   });
 
   function syncMuteUI() {
@@ -1373,6 +1801,8 @@ if (typeof document !== 'undefined') {
     if (mode === 'online' && typeof Peer === 'undefined')
       setOnlineStatus('Online library could not load (no internet/CDN blocked). Local modes still work — try again when online.');
   });
+  const pullHintEl = $('pullHint');
+  if (pullHintEl) pullHintEl.addEventListener('click', markPullHintSeen);
   $('cueBtn').addEventListener('click', () => { $('pauseOverlay').classList.remove('hidden'); syncCuePicker(); });
   $('pauseBtn').addEventListener('click', () => { $('pauseOverlay').classList.remove('hidden'); syncCuePicker(); });
   $('resumeBtn').addEventListener('click', () => {
@@ -1555,7 +1985,7 @@ if (typeof document !== 'undefined') {
         setTimeout(() => { // simulate locally; host state reconciles on settle
           striking = null;
           if (state.phase === 'aim') shoot(state, msg.angle, msg.power, spinFromMsg(msg));
-          spin = { x: 0, y: 0 }; syncSpinUI(); updateUI();
+          spin = { x: 0, y: 0 }; power = 0; syncSpinUI(); syncPowerUI(); updateUI();
         }, 175);
       } else if (msg.type === 'state') {
         guestShotSent = false;
@@ -1671,7 +2101,7 @@ if (typeof document !== 'undefined') {
   // service worker (versioned cache; guarded so file:// and old browsers never crash)
   if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js?v=5').catch(() => { /* offline cache is optional */ });
+      navigator.serviceWorker.register('sw.js?v=6').catch(() => { /* offline cache is optional */ });
     });
   }
 

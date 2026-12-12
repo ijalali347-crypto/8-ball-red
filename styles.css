@@ -124,10 +124,10 @@ canvas#table { display: block; width: 100%; aspect-ratio: 1000 / 560; border-rad
 .power-bar { position: relative; flex: 1; width: 34px; min-height: 130px; border-radius: 999px;
   background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(0,0,0,.55));
   border: 2px solid rgba(255,205,110,.55); touch-action: none; overflow: hidden; }
-.power-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 55%;
+.power-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0%;
   background: linear-gradient(180deg, #ffd97a, #ff7a1a 45%, #d90429 90%);
   box-shadow: 0 0 18px rgba(255,90,40,.75); }
-.power-knob { position: absolute; left: 50%; bottom: 55%; width: 30px; height: 14px;
+.power-knob { position: absolute; left: 50%; bottom: 0%; width: 30px; height: 14px;
   transform: translate(-50%, 50%); border-radius: 999px;
   background: linear-gradient(180deg, #fff, #c9b8a3);
   border: 1.5px solid rgba(0,0,0,.4); box-shadow: 0 3px 8px rgba(0,0,0,.5); }
@@ -154,12 +154,6 @@ canvas#table { display: block; width: 100%; aspect-ratio: 1000 / 560; border-rad
 .ctl-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(0,0,0,.55); }
 .ctl-btn.big { width: 62px; font-size: 24px; }
 .fine-aim { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 800; color: #e8cdb2; }
-.shoot-btn { flex: 1; max-width: 280px; height: 62px; border: none; border-radius: 18px;
-  font-size: 24px; font-weight: 900; letter-spacing: 2px; color: #fff;
-  background: linear-gradient(180deg, #ff4d63, #d90429 55%, #9c001e);
-  box-shadow: 0 7px 0 #5c0012, 0 16px 28px rgba(0,0,0,.55), inset 0 2px 0 rgba(255,255,255,.45);
-  text-shadow: 0 2px 3px rgba(0,0,0,.5); }
-.shoot-btn:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 3px 0 #5c0012; }
 .place-btn { height: 62px; padding: 0 18px; border: none; border-radius: 18px; font-size: 17px;
   font-weight: 900; color: #2a1a00; background: linear-gradient(180deg, #ffe9a8, #f2b705 60%, #b57e00);
   box-shadow: 0 7px 0 #6b4a00, inset 0 2px 0 rgba(255,255,255,.6); }
@@ -347,7 +341,7 @@ canvas#table { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; 
 .power-wrap { flex: none; }
 .power-bar { flex: none; height: 30dvh; min-height: 96px; max-height: 220px; width: 36px; }
 
-/* spin bottom-left, shoot bottom-right */
+/* spin bottom-left, cue/place bottom-right (pull-and-release shooting) */
 .spin-wrap { position: absolute; left: max(10px, env(safe-area-inset-left));
   bottom: max(10px, env(safe-area-inset-bottom)); z-index: 11;
   padding: 8px 10px; border-radius: 18px;
@@ -357,7 +351,6 @@ canvas#table { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; 
 .shoot-wrap { position: absolute; right: max(12px, env(safe-area-inset-right));
   bottom: max(12px, env(safe-area-inset-bottom)); z-index: 11;
   display: flex; gap: 10px; align-items: center; }
-.shoot-btn { flex: none; width: 168px; height: 64px; }
 .place-btn { height: 64px; }
 .toast { z-index: 25; top: 18%; }
 
@@ -426,8 +419,7 @@ canvas#table { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; 
   .power-bar { height: 24dvh; min-height: 72px; }
   .spin-ball { width: 48px; height: 48px; }
   .spin-caption { display: none; }
-  .shoot-btn { width: 140px; height: 56px; font-size: 20px; }
-  .place-btn { height: 56px; }
+    .place-btn { height: 56px; }
 }
 
 
@@ -507,8 +499,7 @@ body.portrait.playing .spin-ball { width: 52px; height: 52px; }
 body.portrait.playing .spin-caption { display: none; }
 body.portrait.playing .shoot-wrap { right: max(6px, env(safe-area-inset-right));
   bottom: max(8px, env(safe-area-inset-bottom)); gap: 6px; }
-body.portrait.playing .shoot-btn { width: 84px; height: 72px; font-size: 17px; }
-body.portrait.playing .cue-change-btn { width: 50px; height: 72px; }
+body.portrait.playing body.portrait.playing .cue-change-btn { width: 64px; height: 72px; }
 body.portrait.playing .place-btn { height: 72px; padding: 0 10px; font-size: 14px; }
 /* power bar across the top (portrait) */
 body.portrait.playing .power-wrap { position: fixed; z-index: 13;
@@ -525,3 +516,23 @@ body.portrait.playing .power-fill { left: 0; right: auto; top: 0; bottom: 0;
 body.portrait.playing .power-knob { top: 50%; bottom: auto; width: 14px; height: 30px;
   transform: translate(-50%, -50%); }
 body.portrait.playing .top-buttons { top: max(8px, env(safe-area-inset-top)); }
+
+/* ===== v6: pull-and-release shooting + first-time hint ===== */
+.power-bar { cursor: grab; }
+.power-bar.pulling { cursor: grabbing; border-color: #ffd97a;
+  box-shadow: 0 0 0 3px rgba(255,217,122,.35), 0 0 22px rgba(255,122,26,.55); }
+.power-knob { background:
+  repeating-linear-gradient(180deg, #fff 0 3px, #c9b8a3 3px 6px); }
+body.portrait.playing .power-knob { background:
+  repeating-linear-gradient(90deg, #fff 0 3px, #c9b8a3 3px 6px); }
+.pull-hint { position: absolute; z-index: 24; left: 50%; bottom: 17%;
+  transform: translateX(-50%); width: max-content; max-width: 92dvw;
+  padding: 12px 18px; border-radius: 999px; border: 2px solid rgba(255,217,122,.85);
+  background: linear-gradient(180deg, rgba(80,10,24,.94), rgba(30,2,10,.96));
+  color: #ffe9bb; font-size: 15px; font-weight: 700; line-height: 1.35;
+  box-shadow: 0 14px 34px rgba(0,0,0,.65); animation: pullHintPulse 1.6s ease-in-out infinite; }
+.pull-hint strong { color: #ffd97a; }
+@keyframes pullHintPulse {
+  0%, 100% { transform: translateX(-50%) translateY(0); }
+  50% { transform: translateX(-50%) translateY(-5px); }
+}

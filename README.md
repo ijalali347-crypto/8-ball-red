@@ -60,12 +60,13 @@ the game adapts to how you hold the phone. There is no page scrolling during pla
   rack at the top, cue ball at the bottom. Both player cards and their **ball trays**
   (solids 1–7 on one card, stripes 9–15 on the other; pocketed balls dimmed, an
   8-ball badge when a player is on the 8) run down the **right side**. The **power bar**
-  is across the **top** (drag it; green → yellow → red, and the cue pulls back with
-  power), a horizontal **fine-aim ruler** sits along the **bottom** between the spin
-  ball and the 🎱 Cue + SHOOT buttons, and pocketed balls collect in a channel above it.
+  is across the **top** — **pull it and release to shoot** (green → yellow → red, and
+  the cue pulls back with power) — a horizontal **fine-aim ruler** sits along the
+  **bottom** between the spin ball and the 🎱 Cue button, and pocketed balls collect
+  in a channel above it. There is **no shoot button**.
 - **Landscape (sideways):** the table fills the whole screen horizontally, with the
-  **aiming wheel** and vertical power bar on the right, spin bottom-left, SHOOT
-  bottom-right, and compact player cards on top.
+  **aiming wheel** and vertical pull-and-release power bar on the right, spin
+  bottom-left, and compact player cards on top.
 - Rotating mid-game just re-renders the same game in the other layout — physics,
   scores, and turn are untouched.
 - **Wrong-ball warning:** while aiming, if your first contact would be a foul
@@ -76,6 +77,24 @@ the game adapts to how you hold the phone. There is no page scrolling during pla
 - Some browsers block full-screen (notably **iOS Safari**). The game still works in
   either orientation; installing it as an app (below) gives the cleanest full-screen
   experience. Leaving to the menu exits full-screen.
+
+## Real rolling balls & screen quality 🎱✨
+
+Balls are rendered as **real rolling spheres**, not sliding pictures. Every ball has a
+3D orientation that rolls without slipping as it travels (rotation axis across the
+direction of travel, speed matched to distance), so **number spots and stripe bands
+turn around the ball**, shrink and disappear around the far side, and come back —
+exactly like watching a real ball. The cue ball has red dots so its roll and english
+are visible: follow spins it forward, draw spins it backwards, side english spins it
+about the vertical axis. The light, highlight, and shadow stay fixed while the surface
+rolls underneath. **The turn waits until every ball has finished travelling *and*
+finished spinning** — if the cue ball stops moving but is still spinning in place, you
+watch it spin down before anyone can aim again.
+
+The table is drawn at up to **3× device pixels** for a crisp, standard look (felt cloth
+texture, wood grain, deep pockets, soft ball shadows), with **adaptive resolution**:
+if a phone can't keep frames smooth, rendering steps down a tier automatically
+(3× → 2× → 1.5× → 1×) so play never stutters.
 
 ## Cues 🎱
 
@@ -92,7 +111,7 @@ for every cue, so play stays fair.
 **Install 8 Ball Red app** if the button appears, or use the browser menu →
 **Add to Home Screen**. It then opens full-screen from its own icon and works offline
 for local modes (online still needs internet). The installed app works in **either orientation** — portrait vertical table or landscape. Updates arrive automatically when a new version is published —
-assets are versioned (`?v=5`) so phones don't mix old and new files.
+assets are versioned (`?v=6`) so phones don't mix old and new files.
 
 A Play Store / App Store listing is a later step: it needs a developer account
 (and store review), then wrapping this same web game. The PWA is the free first step.
@@ -105,13 +124,18 @@ A Play Store / App Store listing is a later step: it needs a developer account
   in landscape, drag your thumb **around the aiming wheel** on the right. Both make
   only small, precise angle changes. The ◀ ▶ buttons (landscape) and ←/→ arrow keys
   also fine-aim. Disabled while balls move and on the computer's / friend's turn.
-- **Power bar:** across the top in portrait (drag right for more power), vertical on
-  the right in landscape (drag up). The cue stick pulls back with power and lunges on
-  the shot. Tap the big **SHOOT** button (or Space) to fire — you can't shoot while
-  balls are moving. Aiming at a wrong-group ball shows a red ⛔ warning (see above).
+- **Pull and release to shoot** (no shoot button): pull the **power bar** — across the
+  top in portrait (drag right), vertical on the right in landscape (drag up) — or drag
+  the **cue stick itself** backwards. The cue pulls back and power fills (fine control
+  at low power); **release to strike**, or pull back to near-zero and release to
+  cancel. A first-time hint shows until your first pull shot. Keyboard fallback
+  (accessibility only, no on-screen button): arrow keys set power on the focused power
+  bar, Enter/Space fires. You can't shoot while balls are rolling or still spinning.
+  Aiming at a wrong-group ball shows a red ⛔ warning (see above).
 - **Spin ball** bottom-left: drag the red dot to add english —
   top = follow through after contact, bottom = draw back, left/right = side spin that
-  kicks off cushions. **Centre** resets it. (Simplified spin, but it changes real shots.)
+  kicks off cushions. **Centre** resets it. (Simplified spin, but it changes real shots,
+  and the cue ball's red dots show the spin on the ball itself.)
 - **Ball in hand** after a foul (and for the break): drag the cue ball to a free spot —
   behind the line on the break — then tap **Place ball here**.
 - 🔊/🔇 (menu and in-game) toggles click/pocket sounds (generated in the browser, no audio files).
@@ -172,13 +196,13 @@ That needs an account and a little setup. Until it exists, Auto Match stays a di
 
 - `index.html` — home menu (modes, difficulty, city-table + cue pickers) + full-screen game screen
 - `styles.css` — original red/black/gold styling; menu portrait-friendly, game full-screen portrait/landscape overlays
-- `game.js` — physics (incl. simplified spin), rules incl. scratch system, city tables,
+- `game.js` — physics with real rolling/spinning balls (3D orientation, spin-down settle), pull-and-release shooting, adaptive high-resolution rendering, rules incl. scratch system, city tables,
   changeable cues, aiming wheel, fullscreen/orientation handling, difficulty AI, sound,
   effects, online beta, install prompt
 - `manifest.webmanifest` + `icon.svg` + `sw.js` — installable PWA with versioned offline cache
 - `.nojekyll` — tells GitHub Pages to serve the files as-is
 
-Assets are cache-busted with a version query (`styles.css?v=5`, `game.js?v=5`).
+Assets are cache-busted with a version query (`styles.css?v=6`, `game.js?v=6`).
 **When publishing a new version, bump the version** in `index.html` and `sw.js`
 (`CACHE_VERSION`) together, so phones never mix a new page with stale styling.
 
