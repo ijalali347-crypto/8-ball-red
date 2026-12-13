@@ -1,7 +1,9 @@
 # 🎱 8 Ball Red — Pool with Friends
 
 A friendly 8-ball pool game that runs in the phone browser — no build step, and installable like an app (see below).
-Plain HTML/CSS/JavaScript (`index.html`, `styles-v11.css`, `game-v11.js`), made to be hosted free on **GitHub Pages**.
+v12: pockets inset into the rails (corner holes in the rail corners, side notches in the long rails) with balls visibly dropping in; ball numbers fixed — exactly one number spot, clipped to the ball, never doubled/mirrored or sticking out, and the stripe is one smooth filled band.
+
+Plain HTML/CSS/JavaScript (`index.html`, `styles-v12.css`, `game-v12.js`), made to be hosted free on **GitHub Pages**.
 
 **Original design note:** 8 Ball Red has its own name, red/black/gold identity, logo, table,
 and layout, drawn entirely in CSS/canvas code. It is not affiliated with, and does not copy
@@ -62,7 +64,7 @@ phone"** prompt: tap it and the game rotates for you. If your browser blocks rot
 upright** and play portrait as a fallback; you're never locked out. There is no page
 scrolling during play, and the menu is laid out compactly for landscape too.
 
-The landscape screen is divided into **4 sections** (v11), all in 8 Ball Red's own
+The landscape screen is divided into **4 sections** (v12), all in 8 Ball Red's own
 red/gold/charcoal design:
 
 - **Landscape (sideways, the default):** (1) a **top player bar** — menu button,
@@ -77,7 +79,7 @@ red/gold/charcoal design:
   margins, never over the pockets). Tap **Spin** and drag the red dot on the
   disc (top = follow, bottom = draw, sides = english; **Centre** resets).
   Balls use smoother, softer shading with a single soft contact shadow so
-  they read less fake. **Both online phones need v11** for the new
+  they read less fake. **Both online phones need v12** for the new
   layout/controls.
 - **Portrait (upright fallback):** the table stands **vertical**, filling the screen height —
   rack at the top, cue ball at the bottom. Both player cards and their **ball trays**
@@ -223,14 +225,14 @@ That needs an account and a little setup. Until it exists, Auto Match stays a di
 ## Files
 
 - `index.html` — home menu (modes, difficulty, city-table + cue pickers) + full-screen game screen
-- `styles-v11.css` — original red/black/gold styling; landscape-first menu + game, compact translucent HUD overlays, portrait fallback layout
-- `game-v11.js` — physics with real rolling/spinning balls (3D orientation, spin-down settle), pull-and-release shooting, adaptive high-resolution rendering, rules incl. scratch system, city tables,
+- `styles-v12.css` — original red/black/gold styling; landscape-first menu + game, compact translucent HUD overlays, portrait fallback layout
+- `game-v12.js` — physics with real rolling/spinning balls (3D orientation, spin-down settle), pull-and-release shooting, adaptive high-resolution rendering, rules incl. scratch system, city tables,
   changeable cues, fine-aim ruler, fullscreen/orientation handling, difficulty AI, sound,
   effects, online beta, install prompt
 - `manifest.webmanifest` + `icon.svg` + `sw.js` — installable PWA with versioned offline cache
 - `.nojekyll` — tells GitHub Pages to serve the files as-is
 
-Asset filenames carry the version (`styles-v11.css`, `game-v11.js`) and the service worker is network-first for the page, so phones cannot get stuck on a cached old version. The menu shows a small v11 label.
+Asset filenames carry the version (`styles-v12.css`, `game-v12.js`) and the service worker is network-first for the page, so phones cannot get stuck on a cached old version. The menu shows a small v12 label.
 **When publishing a new version, bump the version** in `index.html` and `sw.js`
 (`CACHE_VERSION`) together, so phones never mix a new page with stale styling.
 
