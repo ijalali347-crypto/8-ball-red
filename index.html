@@ -29,14 +29,14 @@ body{font-family:system-ui,-apple-system,Roboto,sans-serif;background:radial-gra
 canvas#table{display:block;width:100%;height:100%;touch-action:none}
 .version-tag{position:absolute;top:10px;left:12px;font-size:12px;font-weight:800;color:#ffcf6e;opacity:.85}
 </style>
-<link rel="stylesheet" href="styles-v14.css">
+<link rel="stylesheet" href="styles-v15.css">
 </head>
 <body>
 
 <!-- ============ HOME / MENU ============ -->
 <section id="menuScreen" class="menu-screen">
   <div class="menu-glow" aria-hidden="true"></div>
-  <span class="version-tag" aria-label="Game version">v14</span>
+  <span class="version-tag" aria-label="Game version">v15</span>
   <button id="muteBtn" class="icon-btn menu-mute" type="button" aria-pressed="false" aria-label="Toggle sound">🔊</button>
 
   <div class="logo" aria-label="8 Ball Red">
@@ -189,7 +189,7 @@ canvas#table{display:block;width:100%;height:100%;touch-action:none}
       <li>Fine aim: drag the <strong>aiming ruler</strong> along the bottom (portrait) or up/down the <strong>vertical ruler</strong> on the right (landscape). Aiming at a wrong-group ball shows a red ⛔ marker.</li>
       <li><strong>Pull the cue stick down, then release to shoot</strong> — there is no shoot button. The separate shooting cue stands on the <strong>left edge</strong> in landscape (right edge in portrait): pull it <strong>down</strong>, the table cue pulls back and power fills, then <strong>release to strike</strong>. Push it back up to near-zero and release to cancel. (Dragging the table cue backwards still works too.)</li>
       <li>Balls <strong>roll and spin like real balls</strong> — numbers and stripes turn as they travel, and the turn waits until every ball has finished rolling <em>and</em> spinning.</li>
-      <li>Pick your <strong>cue design</strong> on the menu, with the 🎱 Cue button in game, or in pause (⏸) — looks only, every cue plays fair and equal.</li>
+      <li>Pick your <strong>cue design</strong> on the menu, with the 🎱 Cue button in game, or in Menu — looks only, every cue plays fair and equal.</li>
       <li>Tap the <strong>spin ball</strong> to add english: top = follow through, bottom = draw back, sides = cushion spin.</li>
       <li>First ball pocketed after the break decides solids (1–7) or stripes (9–15). Clear your group, then pocket the 8-ball to win.</li>
       <li><strong>Scratch:</strong> pocketing the cue ball is a scratch. You lose your turn and your opponent gets <strong>ball in hand</strong> — drag the cue ball to a free spot, then tap Place. Scratching while pocketing the 8-ball loses the game.</li>
@@ -199,7 +199,7 @@ canvas#table{display:block;width:100%;height:100%;touch-action:none}
     </ul>
   </details>
 
-  <footer class="menu-foot">An original friendly pool game. No coins, no real money — just bragging rights. · v14</footer>
+  <footer class="menu-foot">An original friendly pool game. No coins, no real money — just bragging rights. · v15</footer>
 </section>
 
 <!-- ============ GAME (full-screen landscape-first; portrait vertical fallback) ============ -->
@@ -259,8 +259,7 @@ canvas#table{display:block;width:100%;height:100%;touch-action:none}
 
   <div class="top-buttons">
     <button id="onlineBtn" class="icon-btn hidden" type="button" aria-label="Online room panel">🌐</button>
-    <button id="gameMuteBtn" class="icon-btn" type="button" aria-pressed="false" aria-label="Toggle sound">🔊</button>
-    <button id="pauseBtn" class="icon-btn" type="button" aria-label="Pause menu">⏸</button>
+    <button id="menuBtn" class="menu-btn" type="button" aria-label="Open menu">Menu</button>
   </div>
 
   <button id="spinToggleBtn" class="spin-toggle" type="button" aria-label="Open spin control" aria-expanded="false"><span class="spin-toggle-ball" aria-hidden="true"><span></span></span><span>Spin</span></button>
@@ -309,7 +308,6 @@ canvas#table{display:block;width:100%;height:100%;touch-action:none}
     <button id="spinReset" class="mini-btn" type="button">Centre</button>
   </div>
   <div class="shoot-wrap">
-    <button id="placeBtn" class="place-btn hidden" type="button">✓ Place ball here</button>
     <button id="cueBtn" class="cue-change-btn" type="button" aria-label="Change cue">🎱<span>Cue</span></button>
   </div>
 
@@ -328,10 +326,21 @@ canvas#table{display:block;width:100%;height:100%;touch-action:none}
     <div id="onlineStatus" class="online-status" role="status" aria-live="polite">Not connected.</div>
   </section>
 
-  <!-- pause overlay: cue rack, game actions, rules -->
+  <!-- menu overlay: exit, mute, cue rack, game actions, rules -->
   <div id="pauseOverlay" class="pause-overlay hidden">
     <div class="pause-card">
-      <h2>⏸ Paused</h2>
+      <h2>Menu</h2>
+      <div class="menu-top-actions">
+        <button id="exitGameBtn" class="action-btn exit-btn" type="button">Exit Game</button>
+        <button id="muteToggleBtn" class="action-btn" type="button" aria-pressed="false">Mute Sound</button>
+      </div>
+      <div id="exitConfirm" class="exit-confirm hidden" role="alertdialog" aria-labelledby="exitConfirmText">
+        <p id="exitConfirmText">Exit this game?</p>
+        <div class="exit-confirm-actions">
+          <button id="exitYesBtn" class="action-btn exit-btn" type="button">Yes, exit</button>
+          <button id="exitNoBtn" class="action-btn" type="button">No, stay</button>
+        </div>
+      </div>
       <div class="section-title">🎱 Your cue <span class="section-note">looks only · fair play</span></div>
       <div class="cue-grid compact" role="radiogroup" aria-label="Choose cue">
         <button class="cue-btn selected" type="button" data-cue="crimson-classic" role="radio" aria-checked="true" style="--shaft1:#f0d2a0;--shaft2:#c08b4e;--wrap:#2b0a12;--stripe:#d90429;--ring:#f2b705">
@@ -374,7 +383,6 @@ canvas#table{display:block;width:100%;height:100%;touch-action:none}
         <button id="resumeBtn" class="action-btn gold" type="button">▶ Resume</button>
         <button id="pauseRematchBtn" class="action-btn" type="button">🏆 Rematch</button>
         <button id="pauseNewBtn" class="action-btn" type="button">↻ New game</button>
-        <button id="pauseMenuBtn" class="action-btn" type="button">🏠 Menu</button>
       </div>
       <details class="howto game-rules">
         <summary>❓ Rules (simplified)</summary>
@@ -410,6 +418,6 @@ canvas#table{display:block;width:100%;height:100%;touch-action:none}
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="game-v14.js"></script>
+<script src="game-v15.js"></script>
 </body>
 </html>
