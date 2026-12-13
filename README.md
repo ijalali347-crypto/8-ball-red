@@ -1,9 +1,9 @@
 # 🎱 8 Ball Red — Pool with Friends
 
 A friendly 8-ball pool game that runs in the phone browser — no build step, and installable like an app (see below).
-v12: pockets inset into the rails (corner holes in the rail corners, side notches in the long rails) with balls visibly dropping in; ball numbers fixed — exactly one number spot, clipped to the ball, never doubled/mirrored or sticking out, and the stripe is one smooth filled band.
+v13: accurate proportional cue power — pull distance, the % shown and the cue-ball speed are one linear scale (20% pull = 20% shown = 20% of max speed; max raised to 1860 units/s for a strong break), replacing the old curve that made low and full pulls feel alike. v12: pockets inset into the rails (corner holes in the rail corners, side notches in the long rails) with balls visibly dropping in; ball numbers fixed — exactly one number spot, clipped to the ball, never doubled/mirrored or sticking out, and the stripe is one smooth filled band.
 
-Plain HTML/CSS/JavaScript (`index.html`, `styles-v12.css`, `game-v12.js`), made to be hosted free on **GitHub Pages**.
+Plain HTML/CSS/JavaScript (`index.html`, `styles-v13.css`, `game-v13.js`), made to be hosted free on **GitHub Pages**.
 
 **Original design note:** 8 Ball Red has its own name, red/black/gold identity, logo, table,
 and layout, drawn entirely in CSS/canvas code. It is not affiliated with, and does not copy
@@ -64,7 +64,7 @@ phone"** prompt: tap it and the game rotates for you. If your browser blocks rot
 upright** and play portrait as a fallback; you're never locked out. There is no page
 scrolling during play, and the menu is laid out compactly for landscape too.
 
-The landscape screen is divided into **4 sections** (v12), all in 8 Ball Red's own
+The landscape screen is divided into **4 sections** (v13), all in 8 Ball Red's own
 red/gold/charcoal design:
 
 - **Landscape (sideways, the default):** (1) a **top player bar** — menu button,
@@ -79,7 +79,7 @@ red/gold/charcoal design:
   margins, never over the pockets). Tap **Spin** and drag the red dot on the
   disc (top = follow, bottom = draw, sides = english; **Centre** resets).
   Balls use smoother, softer shading with a single soft contact shadow so
-  they read less fake. **Both online phones need v12** for the new
+  they read less fake. **Both online phones need v13** for the new
   layout/controls.
 - **Portrait (upright fallback):** the table stands **vertical**, filling the screen height —
   rack at the top, cue ball at the bottom. Both player cards and their **ball trays**
@@ -152,8 +152,9 @@ A Play Store / App Store listing is a later step: it needs a developer account
 - **Pull the cue stick down, then release to shoot** (no shoot button):
   the separate shooting cue stands in the **left section in landscape** (right edge
   in portrait), wearing your selected cue design. **Drag it down** — the stick slides
-  down its track, the table cue pulls back, and power fills with fine control at low
-  power — then **release to strike**. Push it back up to near-zero and release to
+  down its track, the table cue pulls back, and power fills **exactly in
+  proportion** — the % shown is the power applied (20% = gentle, 50% = firm,
+  100% = full break) — then **release to strike** at that %. Push it back up to near-zero and release to
   **cancel**. Dragging the table cue stick backwards also works as a secondary
   gesture. The shooting cue locks (dims) while balls roll/spin, on the computer's turn
   (you'll see it pull and release for the computer's shot), on your online friend's
@@ -225,14 +226,14 @@ That needs an account and a little setup. Until it exists, Auto Match stays a di
 ## Files
 
 - `index.html` — home menu (modes, difficulty, city-table + cue pickers) + full-screen game screen
-- `styles-v12.css` — original red/black/gold styling; landscape-first menu + game, compact translucent HUD overlays, portrait fallback layout
-- `game-v12.js` — physics with real rolling/spinning balls (3D orientation, spin-down settle), pull-and-release shooting, adaptive high-resolution rendering, rules incl. scratch system, city tables,
+- `styles-v13.css` — original red/black/gold styling; landscape-first menu + game, compact translucent HUD overlays, portrait fallback layout
+- `game-v13.js` — physics with real rolling/spinning balls (3D orientation, spin-down settle), pull-and-release shooting, adaptive high-resolution rendering, rules incl. scratch system, city tables,
   changeable cues, fine-aim ruler, fullscreen/orientation handling, difficulty AI, sound,
   effects, online beta, install prompt
 - `manifest.webmanifest` + `icon.svg` + `sw.js` — installable PWA with versioned offline cache
 - `.nojekyll` — tells GitHub Pages to serve the files as-is
 
-Asset filenames carry the version (`styles-v12.css`, `game-v12.js`) and the service worker is network-first for the page, so phones cannot get stuck on a cached old version. The menu shows a small v12 label.
+Asset filenames carry the version (`styles-v13.css`, `game-v13.js`) and the service worker is network-first for the page, so phones cannot get stuck on a cached old version. The menu shows a small v13 label.
 **When publishing a new version, bump the version** in `index.html` and `sw.js`
 (`CACHE_VERSION`) together, so phones never mix a new page with stale styling.
 
