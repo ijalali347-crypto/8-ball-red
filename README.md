@@ -62,7 +62,7 @@ phone"** prompt: tap it and the game rotates for you. If your browser blocks rot
 upright** and play portrait as a fallback; you're never locked out. There is no page
 scrolling during play, and the menu is laid out compactly for landscape too.
 
-The landscape screen is divided into **4 sections** (v9), all in 8 Ball Red's own
+The landscape screen is divided into **4 sections** (v10), all in 8 Ball Red's own
 red/gold/charcoal design:
 
 - **Landscape (sideways, the default):** (1) a **top player bar** — menu button,
@@ -72,8 +72,13 @@ red/gold/charcoal design:
   (3) the **shooting cue stick in its own left section** (pull down, release to
   shoot); (4) a **right column** with the spin (cue-ball) button, 🎱 cue-rack
   button, a vertical **fine-aim ruler** (drag up/down), and a narrow
-  pocketed-balls channel beside it. Balls use smoother, softer shading so they
-  read less fake. **Both online phones need v9** for the new layout/controls.
+  pocketed-balls channel beside it. The table is centred with clear dark
+  margins on all sides (top bar, cue track and right column sit in the
+  margins, never over the pockets). Tap **Spin** and drag the red dot on the
+  disc (top = follow, bottom = draw, sides = english; **Centre** resets).
+  Balls use smoother, softer shading with a single soft contact shadow so
+  they read less fake. **Both online phones need v10** for the new
+  layout/controls.
 - **Portrait (upright fallback):** the table stands **vertical**, filling the screen height —
   rack at the top, cue ball at the bottom. Both player cards and their **ball trays**
   (solids 1–7 on one card, stripes 9–15 on the other; pocketed balls dimmed, an
@@ -129,7 +134,7 @@ for every cue, so play stays fair.
 **Install 8 Ball Red app** if the button appears, or use the browser menu →
 **Add to Home Screen**. It then opens full-screen from its own icon and works offline
 for local modes (online still needs internet). The installed app **opens in landscape** (the big-table view); upright portrait play remains as a fallback. Updates arrive automatically when a new version is published —
-assets are versioned (`?v=9`) so phones don't mix old and new files.
+assets are versioned (`?v=10`) so phones don't mix old and new files.
 
 A Play Store / App Store listing is a later step: it needs a developer account
 (and store review), then wrapping this same web game. The PWA is the free first step.
@@ -225,7 +230,7 @@ That needs an account and a little setup. Until it exists, Auto Match stays a di
 - `manifest.webmanifest` + `icon.svg` + `sw.js` — installable PWA with versioned offline cache
 - `.nojekyll` — tells GitHub Pages to serve the files as-is
 
-Assets are cache-busted with a version query (`styles.css?v=9`, `game.js?v=9`).
+Assets are cache-busted with a version query (`styles.css?v=10`, `game.js?v=10`).
 **When publishing a new version, bump the version** in `index.html` and `sw.js`
 (`CACHE_VERSION`) together, so phones never mix a new page with stale styling.
 

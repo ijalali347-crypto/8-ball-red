@@ -828,3 +828,53 @@ body.playing:not(.portrait) .pull-hint { bottom: 12%; left: 46%; }
   body.playing:not(.portrait) .mini-ball { width: 16px; height: 16px; }
   body.playing:not(.portrait) .side-controls, body.playing:not(.portrait) .pocketed-tray { top: 188px; }
 }
+
+/* ===== v10: smaller centred table, real reserved margins =====
+   Reference proportions: top bar ~15% height, left column 14% width,
+   right column 16% width, bottom margin. Table canvas sits in the centre
+   rectangle only (~70% of screen width); no HUD overlaps table/pockets.
+   (v9 bug: `inset:auto` after left/right/top/bottom reset the insets, so
+   the table filled the whole screen behind the overlay sections.) */
+body.playing:not(.portrait) .table-wrap {
+  left: 14%; right: 16%; top: 15%; bottom: 4.5%;
+  width: auto; height: auto; border-radius: 16px; overflow: hidden;
+}
+body.playing:not(.portrait) canvas#table { width: 100%; height: 100%; display: block; }
+body.playing:not(.portrait) .hud {
+  left: 14.5%; right: 16.5%; top: 1.2%; height: 13%; align-items: flex-start;
+}
+body.playing:not(.portrait) .top-buttons { left: 10px; top: 8px; }
+body.playing:not(.portrait) .shoot-cue-rail {
+  left: calc(7% - 29px); top: 17%; bottom: 4.5%; width: 58px;
+}
+body.playing:not(.portrait) .spin-toggle { top: 16%; right: 12px; }
+body.playing:not(.portrait) .shoot-wrap { top: calc(16% + 66px); right: 12px; }
+body.playing:not(.portrait) .side-controls {
+  top: calc(16% + 130px); bottom: 4.5%; right: 12px; width: 54px;
+}
+body.playing:not(.portrait) .pocketed-tray {
+  top: calc(16% + 130px); bottom: 4.5%; right: 74px; width: 32px;
+}
+body.playing:not(.portrait) .banner-wrap {
+  top: auto; bottom: 2px; width: min(56vw, 520px);
+}
+body.playing:not(.portrait) .banner { font-size: 11.5px; padding: 1px 12px; }
+body.playing:not(.portrait) .message { display: none; }
+.pull-hint { pointer-events: auto; }
+/* spin popover lives inside the right margin, bigger disc, easy to drag */
+body.playing:not(.portrait).spin-open .spin-wrap {
+  right: 6px; top: 16%; z-index: 30; width: 122px; padding: 8px 6px;
+  pointer-events: auto; touch-action: none;
+}
+body.playing:not(.portrait).spin-open .spin-ball {
+  width: 72px; height: 72px; touch-action: none; cursor: grab;
+  -webkit-user-select: none; user-select: none;
+}
+.spin-cross-h, .spin-cross-v { pointer-events: none; }
+.spin-value { font-size: 12px; font-weight: 900; color: #ffd97a; min-height: 15px; }
+body.portrait.playing .spin-value { display: none; }
+@media (orientation: landscape) and (max-height: 420px) {
+  body.playing:not(.portrait) .side-controls,
+  body.playing:not(.portrait) .pocketed-tray { top: calc(16% + 122px); }
+  body.playing:not(.portrait).spin-open .spin-ball { width: 64px; height: 64px; }
+}

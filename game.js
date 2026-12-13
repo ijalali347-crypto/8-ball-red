@@ -24,7 +24,7 @@ const POCKETS = [
   { x: TABLE.cx,    y: TABLE.bottom + 6, r: 25 },
   { x: TABLE.right, y: TABLE.bottom, r: 28 }
 ];
-// Slightly desaturated, cloth-realistic ball colours (v9 smoother look).
+// Slightly desaturated, cloth-realistic ball colours (v10 smoother look).
 const BALL_COLORS = {
   1: '#e3b93c', 2: '#2e5296', 3: '#b83a34', 4: '#5d3a7d',
   5: '#d97a36', 6: '#1e6e52', 7: '#7a3b2e', 8: '#1b1b1e',
@@ -118,15 +118,40 @@ function aimWheelDelta(prevPointerAngle, currPointerAngle, sensitivity) {
   return normalizeAngle(currPointerAngle - prevPointerAngle) * sens;
 }
 
-// v9 landscape 4-section layout geometry (mirrors styles.css constants):
-// top player bar, centre table, left shooting-cue section, right column.
+// v10 landscape 4-section layout geometry (mirrors styles.css percentages):
+// real reserved margins — top player bar ~15% height, left cue column 14%
+// width, right column 16% width, bottom margin. The table canvas fits the
+// remaining centre rectangle (~70% of screen width); the logical table is
+// letterboxed inside it preserving aspect, pockets fully visible, and no
+// HUD section overlaps the table rectangle.
 function layoutSections(cssW, cssH) {
-  const topH = 64, leftW = 104, rightW = 132, bottom = 10;
-  const table = { x: leftW, y: topH, w: Math.max(0, cssW - leftW - rightW),
-                  h: Math.max(0, cssH - topH - bottom) };
-  return { top: { x: 0, y: 0, w: cssW, h: topH }, table,
+  const topH = cssH * 0.15, leftW = cssW * 0.14, rightW = cssW * 0.16;
+  const bottom = cssH * 0.045;
+  const box = { x: leftW, y: topH, w: Math.max(0, cssW - leftW - rightW),
+                h: Math.max(0, cssH - topH - bottom) };
+  const scale = Math.min(box.w / TABLE.w, box.h / TABLE.h);
+  const tw = TABLE.w * scale, th = TABLE.h * scale;
+  const table = { x: box.x + (box.w - tw) / 2, y: box.y + (box.h - th) / 2,
+                  w: tw, h: th };
+  return { top: { x: 0, y: 0, w: cssW, h: topH }, table, box,
            left: { x: 0, y: topH, w: leftW, h: cssH - topH },
            right: { x: cssW - rightW, y: topH, w: rightW, h: cssH - topH } };
+}
+// Spin disc: pointer position -> english value, clamped to the unit circle.
+// Pure helper so the drag math is unit-testable without a browser.
+function spinFromPoint(clientX, clientY, rect) {
+  if (!rect || !rect.width || !rect.height) return { x: 0, y: 0 };
+  let x = ((clientX - rect.left) / rect.width - 0.5) / 0.36;
+  let y = (0.5 - (clientY - rect.top) / rect.height) / 0.36;
+  const len = Math.hypot(x, y);
+  if (len > 1) { x /= len; y /= len; }
+  return { x: clamp(x, -1, 1), y: clamp(y, -1, 1) };
+}
+function spinLabel(sp) {
+  if (!sp || Math.hypot(sp.x, sp.y) < 0.12) return 'Centre';
+  const v = sp.y > 0.35 ? 'Follow' : sp.y < -0.35 ? 'Draw' : '';
+  const h = sp.x > 0.35 ? 'Right' : sp.x < -0.35 ? 'Left' : '';
+  return [v, h].filter(Boolean).join(' + ') || 'Centre';
 }
 // Vertical fine-aim ruler (landscape right column): drag dy px -> aim delta.
 function fineAimRulerDelta(dyPx) {
@@ -697,7 +722,7 @@ if (typeof module !== 'undefined' && module.exports) {
     initialOrientation, rollAngularVelocity, angularSpeed, updateBallSpin,
     ballsSettled, SETTLE_ANGULAR, SETTLE_TIMEOUT,
     pullPowerFromFraction, pullFractionFromPower, shootCuePullFraction,
-    layoutSections, fineAimRulerDelta,
+    layoutSections, fineAimRulerDelta, spinFromPoint, spinLabel,
     PULL_MIN_POWER, pullReleaseShoots,
     DPR_TIERS, initialDprTier, nextDprTier };
 }
@@ -834,6 +859,10 @@ if (typeof document !== 'undefined') {
     const dot = $('spinDot');
     dot.style.left = (50 + spin.x * 36) + '%';
     dot.style.top = (50 - spin.y * 36) + '%';
+    const label = $('spinValue');
+    if (label) label.textContent = spinLabel(spin);
+    const ball = $('spinBall');
+    if (ball) ball.setAttribute('aria-valuetext', spinLabel(spin));
   }
   // Pull-and-release shooting (no SHOOT button): pull the side cue
   // stick DOWN (or drag the table cue back), release to strike; push back
@@ -1101,20 +1130,19 @@ if (typeof document !== 'undefined') {
   }
   function drawNumberSpot(b, local) {
     const p = projectFeature(b, local);
-    if (p.z < 0.06) return; // on the far side of the ball
+    if (p.z < 0.18) return; // near/far limb: fade out instead of pasting on edge
     const squash = Math.max(p.z, 0.12); // foreshorten near the limb
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(p.upAngle);
-    ctx.globalAlpha = clamp(0.25 + p.z * 0.95, 0, 1);
+    ctx.globalAlpha = clamp((p.z - 0.12) * 1.25, 0, 1);
     ctx.beginPath();
-    ctx.ellipse(0, 0, BALL_R * 0.56 * squash, BALL_R * 0.56, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, BALL_R * 0.52 * squash, BALL_R * 0.52, 0, 0, Math.PI * 2);
     const spot = ctx.createRadialGradient(-2, -3, 1, 0, 0, BALL_R * 0.6);
     spot.addColorStop(0, '#fdfbf6'); spot.addColorStop(0.72, '#f1ecdf');
     spot.addColorStop(1, 'rgba(216,208,192,.88)');
     ctx.fillStyle = spot; ctx.fill();
-    ctx.strokeStyle = 'rgba(60,50,35,.14)'; ctx.lineWidth = 0.8; ctx.stroke();
-    if (p.z > 0.34) { // number readable only when reasonably facing us
+    if (p.z > 0.45) { // number readable only when reasonably facing us
       ctx.fillStyle = '#141414';
       ctx.font = '800 ' + (b.id > 9 ? 11.5 : 13.5) + 'px system-ui';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -1146,13 +1174,13 @@ if (typeof document !== 'undefined') {
     const L = lightDir();
     const grad = ctx.createRadialGradient(
       b.x + L.x * BALL_R * 0.7, b.y + L.y * BALL_R * 0.7, 2, b.x, b.y, BALL_R * 1.25);
-    grad.addColorStop(0, shade(BALL_COLORS[b.id], 1.28));
-    grad.addColorStop(0.42, BALL_COLORS[b.id]);
-    grad.addColorStop(0.82, shade(BALL_COLORS[b.id], 0.78));
-    grad.addColorStop(1, shade(BALL_COLORS[b.id], 0.58));
+    grad.addColorStop(0, shade(BALL_COLORS[b.id], 1.14));
+    grad.addColorStop(0.45, BALL_COLORS[b.id]);
+    grad.addColorStop(0.84, shade(BALL_COLORS[b.id], 0.87));
+    grad.addColorStop(1, shade(BALL_COLORS[b.id], 0.72));
     ctx.fillStyle = grad; ctx.fill();
-    // soft anti-aliased band edges (two faint passes, no hard line)
-    for (const [wdt, alpha] of [[3.2, 0.16], [1.6, 0.22]]) {
+    // one faint soft band edge (no hard pasted-on line)
+    for (const [wdt, alpha] of [[2.2, 0.10]]) {
       ctx.strokeStyle = shade(BALL_COLORS[b.id], 0.72);
       ctx.globalAlpha = alpha; ctx.lineWidth = wdt; ctx.lineJoin = 'round';
       for (const pts of [top, bottom]) {
@@ -1177,11 +1205,11 @@ if (typeof document !== 'undefined') {
     const g = ctx.createRadialGradient(
       b.x + L.x * BALL_R * 0.72, b.y + L.y * BALL_R * 0.72, 1.5,
       b.x, b.y, BALL_R * 1.28);
-    g.addColorStop(0, shade(base, 1.3));
-    g.addColorStop(0.34, shade(base, 1.1));
-    g.addColorStop(0.62, base);
-    g.addColorStop(0.86, shade(base, 0.8));
-    g.addColorStop(1, shade(base, 0.6));
+    g.addColorStop(0, shade(base, 1.16));
+    g.addColorStop(0.38, shade(base, 1.05));
+    g.addColorStop(0.68, base);
+    g.addColorStop(0.88, shade(base, 0.88));
+    g.addColorStop(1, shade(base, 0.74));
     ctx.beginPath(); ctx.arc(b.x, b.y, BALL_R, 0, Math.PI * 2);
     ctx.fillStyle = g; ctx.fill();
     // surface features rolling with the ball
@@ -1194,10 +1222,10 @@ if (typeof document !== 'undefined') {
         const p = projectFeature(b, d);
         if (p.z < 0.08) continue;
         ctx.save();
-        ctx.globalAlpha = clamp(0.2 + p.z, 0, 1);
+        ctx.globalAlpha = clamp(p.z * 0.85, 0, 0.8);
         ctx.beginPath();
-        ctx.ellipse(p.x, p.y, 2.5 * Math.max(p.z, 0.15), 2.5, p.upAngle, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(185,40,52,.92)'; ctx.fill();
+        ctx.ellipse(p.x, p.y, 2.1 * Math.max(p.z, 0.15), 2.1, p.upAngle, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(175,45,55,.8)'; ctx.fill();
         ctx.restore();
       }
     }
@@ -1205,25 +1233,25 @@ if (typeof document !== 'undefined') {
     ctx.save();
     ctx.beginPath(); ctx.arc(b.x, b.y, BALL_R, 0, Math.PI * 2); ctx.clip();
     const limb = ctx.createRadialGradient(b.x, b.y, BALL_R * 0.62, b.x, b.y, BALL_R);
-    limb.addColorStop(0, 'rgba(0,0,0,0)'); limb.addColorStop(0.78, 'rgba(0,0,0,.08)');
-    limb.addColorStop(1, 'rgba(0,0,0,.26)');
+    limb.addColorStop(0, 'rgba(0,0,0,0)'); limb.addColorStop(0.8, 'rgba(0,0,0,.05)');
+    limb.addColorStop(1, 'rgba(0,0,0,.16)');
     ctx.fillStyle = limb; ctx.fillRect(b.x - BALL_R, b.y - BALL_R, BALL_R * 2, BALL_R * 2);
     const bounce = ctx.createRadialGradient(
       b.x - L.x * BALL_R * 0.95, b.y - L.y * BALL_R * 0.95, 1,
       b.x - L.x * BALL_R * 0.95, b.y - L.y * BALL_R * 0.95, BALL_R * 0.9);
-    bounce.addColorStop(0, 'rgba(255,255,255,.13)'); bounce.addColorStop(1, 'rgba(255,255,255,0)');
+    bounce.addColorStop(0, 'rgba(255,255,255,.07)'); bounce.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = bounce; ctx.fillRect(b.x - BALL_R, b.y - BALL_R, BALL_R * 2, BALL_R * 2);
     ctx.restore();
     ctx.beginPath(); ctx.arc(b.x, b.y, BALL_R, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(0,0,0,.24)'; ctx.lineWidth = 0.9; ctx.stroke();
+    ctx.strokeStyle = 'rgba(0,0,0,.12)'; ctx.lineWidth = 0.7; ctx.stroke();
     // glossy specular highlight (does not rotate with the ball)
     const hx = b.x + L.x * BALL_R * 0.52, hy = b.y + L.y * BALL_R * 0.52;
-    const hl = ctx.createRadialGradient(hx, hy, 0.3, hx, hy, 5.2);
-    hl.addColorStop(0, 'rgba(255,255,255,.82)');
-    hl.addColorStop(0.4, 'rgba(255,255,255,.3)');
+    const hl = ctx.createRadialGradient(hx, hy, 0.3, hx, hy, 4.6);
+    hl.addColorStop(0, 'rgba(255,255,255,.55)');
+    hl.addColorStop(0.4, 'rgba(255,255,255,.18)');
     hl.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.beginPath();
-    ctx.ellipse(hx, hy, 4.4, 2.9, Math.atan2(L.y, L.x) + Math.PI / 2, 0, Math.PI * 2);
+    ctx.ellipse(hx, hy, 3.8, 2.5, Math.atan2(L.y, L.x) + Math.PI / 2, 0, Math.PI * 2);
     ctx.fillStyle = hl; ctx.fill();
   }
 
@@ -1440,31 +1468,19 @@ if (typeof document !== 'undefined') {
       ctx.beginPath(); ctx.arc(cue.x, cue.y, BALL_R + 8, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
     }
-    // soft contact shadows (offset away from the fixed light), then balls;
-    // a very subtle streak behind very fast balls keeps motion readable
-    const L = lightDir();
+    // ONE very soft, tight contact shadow directly under each ball.
+    // (v10: removed the extra offset shadow + ambient-occlusion ellipse +
+    // motion streak that made balls look fake with additional shadows.)
     for (const b of state.balls) {
       if (!b.active) continue;
-      const sp = Math.hypot(b.vx, b.vy);
-      if (sp > 720) {
-        const ux = b.vx / sp, uy = b.vy / sp, len = Math.min(46, sp * 0.045);
-        const streak = ctx.createLinearGradient(b.x, b.y, b.x - ux * len, b.y - uy * len);
-        streak.addColorStop(0, 'rgba(255,255,255,.13)');
-        streak.addColorStop(1, 'rgba(255,255,255,0)');
-        ctx.strokeStyle = streak; ctx.lineWidth = BALL_R * 1.25; ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.moveTo(b.x - ux * BALL_R * 0.6, b.y - uy * BALL_R * 0.6);
-        ctx.lineTo(b.x - ux * len, b.y - uy * len); ctx.stroke();
-      }
-      const sx = b.x - L.x * 5, sy = b.y - L.y * 5 + 2;
-      const sh = ctx.createRadialGradient(sx, sy, 2, sx, sy, BALL_R * 1.18);
-      sh.addColorStop(0, 'rgba(0,0,0,.36)'); sh.addColorStop(0.62, 'rgba(0,0,0,.18)');
-      sh.addColorStop(0.86, 'rgba(0,0,0,.07)');
+      const sx = b.x, sy = b.y + BALL_R * 0.22;
+      const sh = ctx.createRadialGradient(sx, sy, 1, sx, sy, BALL_R * 1.02);
+      sh.addColorStop(0, 'rgba(0,0,0,.20)');
+      sh.addColorStop(0.65, 'rgba(0,0,0,.10)');
       sh.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.beginPath(); ctx.ellipse(sx, sy, BALL_R * 1.14, BALL_R * 0.94, 0, 0, Math.PI * 2);
+      ctx.beginPath();
+      ctx.ellipse(sx, sy, BALL_R * 0.98, BALL_R * 0.78, 0, 0, Math.PI * 2);
       ctx.fillStyle = sh; ctx.fill();
-      // tight ambient occlusion right under the ball
-      ctx.beginPath(); ctx.ellipse(b.x, b.y + 2, BALL_R * 0.82, BALL_R * 0.66, 0, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(0,0,0,.15)'; ctx.fill();
     }
     for (const b of state.balls) if (b.active) drawBall(b);
     if (showAim) { // red no-entry marker over a wrong-group target
@@ -1779,31 +1795,72 @@ if (typeof document !== 'undefined') {
       ev.preventDefault(); releasePull();
     }
   });
-  // spin / english widget: drag the dot on the cue ball
+  // spin / english widget: tap or drag anywhere on the disc.
+  // v10 fix: v9 called setPointerCapture() unguarded BEFORE applying the
+  // value, so on phones where capture throws the dot never moved. Apply
+  // first, capture in try/catch, and also track on window as a fallback.
   const spinBall = $('spinBall');
   let spinDragging = false;
   const setSpinFromEvent = (ev) => {
-    const r = spinBall.getBoundingClientRect();
-    let x = ((ev.clientX - r.left) / r.width - 0.5) / 0.36;
-    let y = (0.5 - (ev.clientY - r.top) / r.height) / 0.36;
-    const len = Math.hypot(x, y);
-    if (len > 1) { x /= len; y /= len; }
-    spin = { x: clamp(x, -1, 1), y: clamp(y, -1, 1) };
+    const t = (ev.changedTouches && ev.changedTouches[0]) || ev;
+    spin = spinFromPoint(t.clientX, t.clientY, spinBall.getBoundingClientRect());
     syncSpinUI(); sendAimThrottled();
   };
-  spinBall.addEventListener('pointerdown', (ev) => {
-    if (!humanTurn() || state.phase !== 'aim') return;
-    spinDragging = true; spinBall.setPointerCapture(ev.pointerId); setSpinFromEvent(ev);
+  const spinAllowed = () => humanTurn() && state.phase === 'aim' && !striking;
+  const spinStart = (ev) => {
+    if (!spinAllowed()) return;
+    ev.preventDefault(); ev.stopPropagation();
+    spinDragging = true;
+    setSpinFromEvent(ev); // move the dot first — never blocked by capture
+    try { spinBall.setPointerCapture(ev.pointerId); } catch (e) {}
+  };
+  const spinMove = (ev) => {
+    if (!spinDragging) return;
+    ev.preventDefault();
+    setSpinFromEvent(ev);
+  };
+  const spinEnd = () => { spinDragging = false; };
+  spinBall.addEventListener('pointerdown', spinStart);
+  spinBall.addEventListener('pointermove', spinMove);
+  spinBall.addEventListener('pointerup', spinEnd);
+  spinBall.addEventListener('pointercancel', spinEnd);
+  spinBall.addEventListener('touchstart', spinStart, { passive: false });
+  spinBall.addEventListener('touchmove', spinMove, { passive: false });
+  spinBall.addEventListener('touchend', spinEnd);
+  spinBall.addEventListener('touchcancel', spinEnd);
+  window.addEventListener('pointermove', spinMove);
+  window.addEventListener('pointerup', spinEnd);
+  spinBall.addEventListener('keydown', (ev) => {
+    const step = 0.15; let used = true;
+    if (ev.key === 'ArrowUp') spin.y = clamp(spin.y + step, -1, 1);
+    else if (ev.key === 'ArrowDown') spin.y = clamp(spin.y - step, -1, 1);
+    else if (ev.key === 'ArrowLeft') spin.x = clamp(spin.x - step, -1, 1);
+    else if (ev.key === 'ArrowRight') spin.x = clamp(spin.x + step, -1, 1);
+    else used = false;
+    if (used) { ev.preventDefault(); syncSpinUI(); sendAimThrottled(); }
   });
-  spinBall.addEventListener('pointermove', (ev) => { if (spinDragging) setSpinFromEvent(ev); });
-  spinBall.addEventListener('pointerup', () => { spinDragging = false; });
-  spinBall.addEventListener('pointercancel', () => { spinDragging = false; });
   const spinToggleBtn = $('spinToggleBtn');
-  if (spinToggleBtn) spinToggleBtn.addEventListener('click', () => {
+  const closeSpin = () => {
+    document.body.classList.remove('spin-open');
+    if (spinToggleBtn) spinToggleBtn.setAttribute('aria-expanded', 'false');
+  };
+  if (spinToggleBtn) spinToggleBtn.addEventListener('click', (ev) => {
+    ev.stopPropagation();
     const open = document.body.classList.toggle('spin-open');
     spinToggleBtn.setAttribute('aria-expanded', String(open));
   });
-  $('spinReset').addEventListener('click', () => { spin = { x: 0, y: 0 }; syncSpinUI(); sendAimThrottled(); });
+  // Tap anywhere outside the spin panel/button closes it (and that tap
+  // still aims normally — we only close, never swallow the event).
+  document.addEventListener('pointerdown', (ev) => {
+    if (!document.body.classList.contains('spin-open')) return;
+    if (ev.target && ev.target.closest &&
+        ev.target.closest('.spin-wrap, #spinToggleBtn')) return;
+    closeSpin();
+  });
+  $('spinReset').addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    spin = { x: 0, y: 0 }; syncSpinUI(); sendAimThrottled();
+  });
   $('placeBtn').addEventListener('click', () => {
     if (state.phase !== 'ballInHand' || !humanTurn()) return;
     const cue = cueBall(state);
@@ -2251,7 +2308,7 @@ if (typeof document !== 'undefined') {
   // service worker (versioned cache; guarded so file:// and old browsers never crash)
   if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js?v=9').catch(() => { /* offline cache is optional */ });
+      navigator.serviceWorker.register('sw.js?v=10').catch(() => { /* offline cache is optional */ });
     });
   }
 

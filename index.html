@@ -28,7 +28,7 @@ body{font-family:system-ui,-apple-system,Roboto,sans-serif;background:radial-gra
 .game-screen{position:fixed;inset:0;width:100dvw;height:100dvh;overflow:hidden;background:#0d0205}
 canvas#table{display:block;width:100%;height:100%;touch-action:none}
 </style>
-<link rel="stylesheet" href="styles.css?v=9">
+<link rel="stylesheet" href="styles.css?v=10">
 </head>
 <body>
 
@@ -303,6 +303,7 @@ canvas#table{display:block;width:100%;height:100%;touch-action:none}
       <div class="spin-cross-h"></div><div class="spin-cross-v"></div>
       <div id="spinDot" class="spin-dot"></div>
     </div>
+    <span id="spinValue" class="spin-value" aria-live="polite">Centre</span>
     <button id="spinReset" class="mini-btn" type="button">Centre</button>
   </div>
   <div class="shoot-wrap">
@@ -407,6 +408,6 @@ canvas#table{display:block;width:100%;height:100%;touch-action:none}
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="game.js?v=9"></script>
+<script src="game.js?v=10"></script>
 </body>
 </html>
