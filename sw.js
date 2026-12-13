@@ -1,14 +1,14 @@
 'use strict';
-/* 8 Ball Red service worker v15.
+/* 8 Ball Red service worker v16.
    Navigations/index are NETWORK-FIRST so a phone can never be stuck on a
    cached old page (the v9/v10 trap: cache-first index.html kept serving
    the old full-screen table). Versioned assets are cache-first; their
-   filenames change every release (styles-v15.css, game-v15.js). */
-const CACHE_VERSION = 'v15';
+   filenames change every release (styles-v16.css, game-v16.js). */
+const CACHE_VERSION = 'v16';
 const CACHE_NAME = '8ballred-' + CACHE_VERSION;
 const ASSETS = [
-  './styles-v15.css',
-  './game-v15.js',
+  './styles-v16.css',
+  './game-v16.js',
   './manifest.webmanifest',
   './icon.svg'
 ];
