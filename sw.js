@@ -1,18 +1,17 @@
 'use strict';
-/* 8 Ball Red service worker — versioned offline cache.
-   Bump CACHE_VERSION whenever game files change so phones get the update
-   instead of a stale mix of old CSS/JS with new HTML. */
-const CACHE_VERSION = 'v10';
+/* 8 Ball Red service worker v11.
+   Navigations/index are NETWORK-FIRST so a phone can never be stuck on a
+   cached old page (the v9/v10 trap: cache-first index.html kept serving
+   the old full-screen table). Versioned assets are cache-first; their
+   filenames change every release (styles-v11.css, game-v11.js). */
+const CACHE_VERSION = 'v11';
 const CACHE_NAME = '8ballred-' + CACHE_VERSION;
 const ASSETS = [
-  './',
-  './index.html',
-  './styles.css?v=10',
-  './game.js?v=10',
+  './styles-v11.css',
+  './game-v11.js',
   './manifest.webmanifest',
   './icon.svg'
 ];
-
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
@@ -20,38 +19,44 @@ self.addEventListener('install', (event) => {
       .then(() => self.skipWaiting())
   );
 });
-
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(
-        keys.filter((k) => k.startsWith('8ballred-') && k !== CACHE_NAME)
-            .map((k) => caches.delete(k))
+        keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
       ))
       .then(() => self.clients.claim())
   );
 });
-
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  // Never cache cross-origin requests (e.g. the PeerJS CDN): online play
-  // must always get a fresh copy and must not break if the CDN changes.
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin) return; // e.g. PeerJS CDN
+  const isPage = req.mode === 'navigate' ||
+    url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
+  if (isPage) {
+    // Network-first: fresh HTML (and its new asset names) whenever online.
+    event.respondWith(
+      fetch(req).then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put('./index.html', copy));
+        }
+        return res;
+      }).catch(() => caches.match('./index.html'))
+    );
+    return;
+  }
   event.respondWith(
     caches.match(req, { ignoreSearch: false }).then((cached) => {
       if (cached) return cached;
       return fetch(req).then((res) => {
         if (res && res.ok) {
           const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+          caches.open(CACHE_NAME).then((c) => c.put(req, copy));
         }
         return res;
-      }).catch(() => {
-        // Offline navigation fallback to the cached game page.
-        if (req.mode === 'navigate') return caches.match('./index.html');
-        return Response.error();
       });
     })
   );
