@@ -28,7 +28,7 @@ body{font-family:system-ui,-apple-system,Roboto,sans-serif;background:radial-gra
 .game-screen{position:fixed;inset:0;width:100dvw;height:100dvh;overflow:hidden;background:#0d0205}
 canvas#table{display:block;width:100%;height:100%;touch-action:none}
 </style>
-<link rel="stylesheet" href="styles.css?v=8">
+<link rel="stylesheet" href="styles.css?v=9">
 </head>
 <body>
 
@@ -88,10 +88,10 @@ canvas#table{display:block;width:100%;height:100%;touch-action:none}
     <div class="menu-section">
       <div class="section-title">🏙️ Choose your table <span class="section-note">all unlocked</span></div>
       <div class="table-grid" role="radiogroup" aria-label="Choose table">
-        <button class="table-btn selected" type="button" data-table="crimson" role="radio" aria-checked="true" style="--felt:#a30f2c;--rail:#3a1408;--accent:#f2b705">
+        <button class="table-btn selected" type="button" data-table="crimson" role="radio" aria-checked="true" style="--felt:#0e6b5c;--rail:#17110c;--accent:#f2b705">
           <span class="table-preview" aria-hidden="true"><span class="preview-emblem">8</span></span>
           <span class="table-name">Crimson Classic</span>
-          <span class="table-desc">Original red</span>
+          <span class="table-desc">Emerald felt · gold</span>
         </button>
         <button class="table-btn" type="button" data-table="dubai-marina" role="radio" aria-checked="false" style="--felt:#0b5e63;--rail:#12303a;--accent:#ffd97a">
           <span class="table-preview" aria-hidden="true"><span class="preview-emblem">8</span></span>
@@ -183,9 +183,9 @@ canvas#table{display:block;width:100%;height:100%;touch-action:none}
     <summary>❓ How to play</summary>
     <ul>
       <li><strong>Drag on the table</strong> to aim — the dashed line shows where the cue ball goes.</li>
-      <li><strong>Opens sideways (landscape):</strong> 8 Ball Red opens rotated, like a real pool table — tapping PLAY goes full-screen and rotates the game for you, and the <strong>bigger table</strong> fills the screen. If your browser blocks rotation, turn your phone sideways; upright play still works as a fallback with the vertical table and trays down the right side.</li>
-      <li>Fine aim: drag the <strong>aiming ruler</strong> along the bottom (portrait) or the <strong>aiming wheel</strong> on the right (landscape). Aiming at a wrong-group ball shows a red ⛔ marker.</li>
-      <li><strong>Pull the cue stick on the right down, then release to shoot</strong> — there is no shoot button. The separate shooting cue stands on the <strong>right edge</strong> of the screen in portrait and landscape: pull it <strong>down</strong>, the table cue pulls back and power fills, then <strong>release to strike</strong>. Push it back up to near-zero and release to cancel. (Dragging the table cue backwards still works too.)</li>
+      <li><strong>Opens sideways (landscape):</strong> 8 Ball Red opens rotated, like a real pool table — tapping PLAY goes full-screen and rotates the game for you, and the table sits in its own centre section with player bar on top, shooting cue on the left and aim controls on the right. If your browser blocks rotation, turn your phone sideways; upright play still works as a fallback with the vertical table and trays down the right side.</li>
+      <li>Fine aim: drag the <strong>aiming ruler</strong> along the bottom (portrait) or up/down the <strong>vertical ruler</strong> on the right (landscape). Aiming at a wrong-group ball shows a red ⛔ marker.</li>
+      <li><strong>Pull the cue stick down, then release to shoot</strong> — there is no shoot button. The separate shooting cue stands on the <strong>left edge</strong> in landscape (right edge in portrait): pull it <strong>down</strong>, the table cue pulls back and power fills, then <strong>release to strike</strong>. Push it back up to near-zero and release to cancel. (Dragging the table cue backwards still works too.)</li>
       <li>Balls <strong>roll and spin like real balls</strong> — numbers and stripes turn as they travel, and the turn waits until every ball has finished rolling <em>and</em> spinning.</li>
       <li>Pick your <strong>cue design</strong> on the menu, with the 🎱 Cue button in game, or in pause (⏸) — looks only, every cue plays fair and equal.</li>
       <li>Tap the <strong>spin ball</strong> to add english: top = follow through, bottom = draw back, sides = cushion spin.</li>
@@ -203,11 +203,11 @@ canvas#table{display:block;width:100%;height:100%;touch-action:none}
 <!-- ============ GAME (full-screen landscape-first; portrait vertical fallback) ============ -->
 <section id="gameScreen" class="game-screen hidden">
   <div class="table-wrap">
-    <canvas id="table" aria-label="Pool table. Drag on the table to aim, use the aiming wheel for fine aim, set spin, then pull the cue stick on the right down and release to shoot."></canvas>
+    <canvas id="table" aria-label="Pool table. Drag on the table to aim, use the fine-aim ruler, set spin, then pull the cue stick down and release to shoot."></canvas>
     <div id="toast" class="toast hidden" role="alert"></div>
     <div id="groupAnnounce" class="group-announce hidden" role="status" aria-live="polite"></div>
     <div id="wrongBallLabel" class="wrong-ball-label hidden" role="alert">⛔ Wrong ball — that would be a foul</div>
-    <button id="pullHint" class="pull-hint hidden" type="button">🏹 Pull the cue stick on the right <strong>down</strong>, then <strong>release to shoot</strong> · push back up to cancel · tap to dismiss</button>
+    <button id="pullHint" class="pull-hint hidden" type="button">🏹 Pull the cue stick on the left <strong>down</strong>, then <strong>release to shoot</strong> · push back up to cancel · tap to dismiss</button>
     <div id="winOverlay" class="win-overlay hidden">
       <div class="win-card">
         <div class="win-trophy">🏆</div>
@@ -226,7 +226,7 @@ canvas#table{display:block;width:100%;height:100%;touch-action:none}
     <div class="player-card" id="card0">
       <div class="avatar" id="avatar0">P1</div>
       <div class="player-info">
-        <div class="player-head"><span class="player-name" id="nameLabel0">Player 1</span><span class="wins" id="wins0">🏆 0</span></div>
+        <div class="player-head"><span class="star-badge" aria-hidden="true">★1</span><span class="player-name" id="nameLabel0">Player 1</span><span class="wins" id="wins0">🏆 0</span></div>
         <div class="group-label" id="group0">Open table</div>
         <div class="remaining" id="remaining0" aria-label="Remaining balls"></div>
         <div class="scratch-count" id="scratch0">Scratches: 0</div>
@@ -234,13 +234,13 @@ canvas#table{display:block;width:100%;height:100%;touch-action:none}
       <div class="turn-timer"><div class="turn-timer-fill" id="timer0"></div></div>
     </div>
     <div class="hud-centre">
-      <div class="vs-badge">VS</div>
+      <div class="vs-badge score-tile" id="scoreTile" aria-label="Games score">0 - 0</div>
       <div id="tableName" class="table-name-banner">🏙️ Crimson Classic</div>
     </div>
     <div class="player-card" id="card1">
       <div class="avatar" id="avatar1">P2</div>
       <div class="player-info">
-        <div class="player-head"><span class="player-name" id="nameLabel1">Player 2</span><span class="wins" id="wins1">🏆 0</span></div>
+        <div class="player-head"><span class="player-name" id="nameLabel1">Player 2</span><span class="wins" id="wins1">🏆 0</span><span class="star-badge" aria-hidden="true">★1</span></div>
         <div class="group-label" id="group1">Open table</div>
         <div class="remaining" id="remaining1" aria-label="Remaining balls"></div>
         <div class="scratch-count" id="scratch1">Scratches: 0</div>
@@ -261,11 +261,13 @@ canvas#table{display:block;width:100%;height:100%;touch-action:none}
     <button id="pauseBtn" class="icon-btn" type="button" aria-label="Pause menu">⏸</button>
   </div>
 
-  <!-- aiming wheel (portrait bottom ruler / landscape right of the shooting cue) -->
+  <button id="spinToggleBtn" class="spin-toggle" type="button" aria-label="Open spin control" aria-expanded="false"><span class="spin-toggle-ball" aria-hidden="true"><span></span></span><span>Spin</span></button>
+
+  <!-- fine-aim ruler (portrait bottom / landscape vertical right column) -->
   <aside class="side-controls" aria-label="Shot controls">
     <div class="wheel-wrap">
       <span class="ctl-label">AIM</span>
-      <div id="aimWheel" class="aim-wheel" role="slider" aria-label="Aiming wheel. Drag around the wheel for fine aim." aria-disabled="false" tabindex="0">
+      <div id="aimWheel" class="aim-wheel" role="slider" aria-label="Fine aim ruler. Drag up or down for fine aim." aria-disabled="false" tabindex="0">
         <div class="wheel-ticks" aria-hidden="true"></div>
         <div class="wheel-indicator" aria-hidden="true"></div>
         <div class="wheel-hub" aria-hidden="true">🎯</div>
@@ -277,7 +279,7 @@ canvas#table{display:block;width:100%;height:100%;touch-action:none}
     </div>
   </aside>
 
-  <!-- separate shooting cue stick on the right edge: pull down, release to shoot -->
+  <!-- separate shooting cue stick: left section in landscape, right edge in portrait; pull down, release to shoot -->
   <aside id="shootCueRail" class="shoot-cue-rail" data-cue="crimson-classic"
          style="--shaft1:#f0d2a0;--shaft2:#c08b4e;--wrap:#2b0a12;--stripe:#d90429;--ring:#f2b705;--ferrule:#f5efe0;--tip:#7ec8e3;--butt:#12060a"
          aria-label="Shooting cue">
@@ -405,6 +407,6 @@ canvas#table{display:block;width:100%;height:100%;touch-action:none}
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="game.js?v=8"></script>
+<script src="game.js?v=9"></script>
 </body>
 </html>

@@ -691,3 +691,140 @@ body.portrait.playing .top-buttons {
   .play-btn { padding: 13px; font-size: 22px; margin-top: 6px; }
   .howto { margin-top: 10px; }
 }
+
+/* ===== v9: 4-section landscape layout (original 8 Ball Red design) =====
+   1 top player bar · 2 centre framed table · 3 left shooting cue ·
+   4 right column (spin button, cue rack, fine-aim ruler, pocketed channel).
+   Functional layout only; all artwork/colours are our own red/gold/charcoal. */
+.spin-toggle { display: none; }
+body.playing:not(.portrait) .game-screen,
+body.playing:not(.portrait) { background: radial-gradient(900px 480px at 50% 30%, #1d2739, #0b0f18 70%); }
+body.playing:not(.portrait) .game-screen { background: radial-gradient(900px 480px at 50% 30%, #1d2739, #0b0f18 70%); }
+/* centre table section */
+body.playing:not(.portrait) .table-wrap {
+  left: 104px; right: 132px; top: 64px; bottom: 10px; inset: auto;
+  position: absolute; border-radius: 18px;
+  box-shadow: 0 18px 44px rgba(0,0,0,.65), 0 0 0 1.5px rgba(242,183,5,.28); }
+body.playing:not(.portrait) canvas#table { border-radius: 18px; }
+/* top bar section */
+body.playing:not(.portrait) .top-buttons {
+  left: max(8px, env(safe-area-inset-left)); right: auto; top: 6px;
+  transform: none; flex-direction: row; gap: 6px; z-index: 16; }
+body.playing:not(.portrait) .top-buttons .icon-btn {
+  width: 40px; height: 44px; border-radius: 12px; font-size: 17px; color: #ffe9bb;
+  background: linear-gradient(180deg, #b30d2c, #6e0018);
+  border: 1.5px solid rgba(242,183,5,.75); box-shadow: 0 8px 18px rgba(0,0,0,.55); }
+body.playing:not(.portrait) .hud {
+  left: 104px; right: 8px; top: 4px; height: 56px; gap: 8px; align-items: stretch; }
+body.playing:not(.portrait) .player-card {
+  flex: 1 1 0; padding: 2px 6px; border-radius: 0; background: none;
+  border: none; box-shadow: none; backdrop-filter: none; overflow: visible;
+  display: flex; align-items: flex-start; gap: 8px; }
+body.playing:not(.portrait) #card0 { justify-content: flex-end; }
+body.playing:not(.portrait) #card0 .player-info { order: 1; text-align: right; }
+body.playing:not(.portrait) #card0 .avatar { order: 2; }
+body.playing:not(.portrait) #card1 .avatar { order: 1; }
+body.playing:not(.portrait) #card1 .player-info { order: 2; }
+body.playing:not(.portrait) .avatar {
+  width: 48px; height: 48px; flex: none; border-radius: 11px; font-size: 16px;
+  color: #ffe9bb; background: linear-gradient(160deg, #7d0a22, #1a2233 75%);
+  border: 2px solid rgba(255,255,255,.28); box-shadow: 0 8px 18px rgba(0,0,0,.55); }
+body.playing:not(.portrait) .player-card.active .avatar {
+  border-color: #ffd97a; box-shadow: 0 0 0 2.5px rgba(255,217,122,.85), 0 8px 18px rgba(0,0,0,.55); }
+body.playing:not(.portrait) .player-head {
+  display: flex; align-items: center; gap: 6px; min-height: 24px;
+  padding: 2px 10px; border-radius: 7px;
+  background: linear-gradient(180deg, rgba(28,34,50,.95), rgba(10,13,22,.95));
+  border: 1px solid rgba(255,255,255,.14); }
+body.playing:not(.portrait) #card0 .player-head { justify-content: flex-end; }
+body.playing:not(.portrait) .star-badge { color: #f2b705; font-size: 12px; font-weight: 900;
+  text-shadow: 0 2px 5px rgba(0,0,0,.8); }
+body.playing:not(.portrait) .player-name { font-size: 14px; color: #f4f6fb; }
+body.playing:not(.portrait) .wins,
+body.playing:not(.portrait) .group-label,
+body.playing:not(.portrait) .scratch-count,
+body.playing:not(.portrait) .table-name-banner { display: none; }
+body.playing:not(.portrait) .remaining { display: flex; gap: 4px; margin-top: 5px; }
+body.playing:not(.portrait) #card0 .remaining { justify-content: flex-end; }
+body.playing:not(.portrait) .mini-ball {
+  width: 19px; height: 19px; font-size: 9px; border-width: 1.5px;
+  box-shadow: inset 0 -3px 5px rgba(0,0,0,.45), 0 3px 6px rgba(0,0,0,.5); }
+body.playing:not(.portrait) .mini-ball.done { opacity: .28; filter: grayscale(.85) brightness(.55); }
+body.playing:not(.portrait) .hud-centre { justify-content: flex-start; }
+body.playing:not(.portrait) .score-tile {
+  width: 66px; height: 48px; border-radius: 12px; display: grid; place-items: center;
+  font-size: 19px; font-weight: 900; color: #fff; letter-spacing: 1px;
+  background: linear-gradient(180deg, #232c42, #0d1220);
+  border: 1.5px solid rgba(242,183,5,.55); box-shadow: 0 8px 18px rgba(0,0,0,.55); }
+body.playing:not(.portrait) .turn-timer { left: 6px; right: 6px; bottom: -3px; }
+/* banner: small pill under the table section */
+body.playing:not(.portrait) .banner-wrap { top: auto; bottom: 14px; width: min(60vw, 560px); }
+body.playing:not(.portrait) .banner { font-size: 13px; padding: 3px 14px; }
+/* left section: shooting cue track */
+body.playing:not(.portrait) .shoot-cue-rail {
+  left: max(12px, env(safe-area-inset-left)); right: auto;
+  top: 92px; bottom: 12px; width: 58px; border-radius: 20px;
+  background: linear-gradient(180deg, rgba(28,34,50,.92), rgba(10,13,22,.95));
+  border: 1.5px solid rgba(242,183,5,.5); }
+body.playing:not(.portrait) .shoot-cue { width: 40px; }
+/* right section: spin button, cue rack, ruler, pocketed channel */
+body.playing:not(.portrait) .spin-toggle {
+  position: absolute; z-index: 15; right: max(12px, env(safe-area-inset-right)); top: 64px;
+  width: 54px; height: 58px; display: grid; place-items: center; gap: 1px;
+  padding: 5px 0 3px; border-radius: 15px; color: #ffe9bb; font: 800 11px system-ui;
+  background: linear-gradient(180deg, rgba(28,34,50,.95), rgba(10,13,22,.95));
+  border: 1.5px solid rgba(242,183,5,.55); box-shadow: 0 10px 22px rgba(0,0,0,.55); }
+.spin-toggle-ball { position: relative; width: 34px; height: 34px; border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #ffffff, #ece5d5 55%, #a89a83);
+  border: 1.5px solid rgba(0,0,0,.35); box-shadow: inset 0 -5px 8px rgba(0,0,0,.3); }
+.spin-toggle-ball span { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px;
+  transform: translate(-50%,-50%); border-radius: 50%; background: #c2273a; }
+body.playing:not(.portrait) .shoot-wrap {
+  right: max(12px, env(safe-area-inset-right)); bottom: auto; top: 130px; }
+body.playing:not(.portrait) .cue-change-btn {
+  width: 54px; height: 54px; border-radius: 15px; font-size: 21px;
+  background: linear-gradient(180deg, rgba(28,34,50,.95), rgba(10,13,22,.95));
+  border: 1.5px solid rgba(242,183,5,.55); color: #ffe9bb; }
+body.playing:not(.portrait) .place-btn {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: max(14px, env(safe-area-inset-bottom)); height: 52px; z-index: 20; }
+body.playing:not(.portrait) .side-controls {
+  right: max(12px, env(safe-area-inset-right)); top: 192px; bottom: 12px;
+  width: 54px; transform: none; padding: 6px 4px; border-radius: 16px;
+  background: linear-gradient(180deg, rgba(28,34,50,.92), rgba(10,13,22,.95));
+  border: 1.5px solid rgba(242,183,5,.45); }
+body.playing:not(.portrait) .wheel-wrap { height: 100%; gap: 4px; }
+body.playing:not(.portrait) .aim-wheel {
+  width: 42px; flex: 1; height: auto; min-height: 90px; border-radius: 21px;
+  background: linear-gradient(180deg, #2a3348, #111827 55%, #05080f);
+  border: 2px solid rgba(255,217,122,.65); }
+body.playing:not(.portrait) .wheel-ticks { inset: 6px 5px; border-radius: 16px;
+  background: repeating-linear-gradient(180deg, rgba(255,233,187,.85) 0 1.5px, transparent 1.5px 11px);
+  -webkit-mask: none; mask: none; transform: none; }
+body.playing:not(.portrait) .wheel-indicator {
+  left: 4px; right: 4px; top: 50%; width: auto; height: 3px;
+  transform: translateY(-50%); transform-origin: center; background: #ff4d63; }
+body.playing:not(.portrait) .wheel-hub { font-size: 15px; align-self: end; }
+body.playing:not(.portrait) .fine-aim { display: none; }
+body.playing:not(.portrait) .pocketed-tray {
+  left: auto; right: 74px; top: 192px; bottom: 12px; transform: none;
+  width: 32px; max-width: 32px; flex-direction: column; justify-content: flex-start;
+  gap: 4px; padding: 8px 3px; border-radius: 16px; overflow: hidden;
+  background: linear-gradient(180deg, rgba(28,34,50,.9), rgba(10,13,22,.94));
+  border: 1.5px solid rgba(255,255,255,.16); }
+body.playing:not(.portrait) .pocketed-label { display: none; }
+body.playing:not(.portrait) .pocketed-tray .mini-ball { width: 21px; height: 21px; font-size: 9.5px; flex: none; }
+/* spin panel pops over the right column only when opened */
+body.playing:not(.portrait) .spin-wrap { display: none; }
+body.playing:not(.portrait).spin-open .spin-wrap {
+  display: flex; left: auto; right: 118px; bottom: auto; top: 64px; z-index: 18;
+  background: linear-gradient(180deg, rgba(28,34,50,.97), rgba(10,13,22,.97));
+  border: 1.5px solid rgba(242,183,5,.6); }
+body.playing:not(.portrait) .pull-hint { bottom: 12%; left: 46%; }
+/* short landscape phones: keep sections, shrink top bar a touch */
+@media (orientation: landscape) and (max-height: 420px) {
+  body.playing:not(.portrait) .avatar, body.playing:not(.portrait) .score-tile { width: 42px; height: 42px; }
+  body.playing:not(.portrait) .score-tile { width: 58px; font-size: 16px; }
+  body.playing:not(.portrait) .mini-ball { width: 16px; height: 16px; }
+  body.playing:not(.portrait) .side-controls, body.playing:not(.portrait) .pocketed-tray { top: 188px; }
+}

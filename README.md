@@ -43,7 +43,7 @@ Every table is an original design with its own felt, rails, accent, and centre e
 
 | Table | Look |
 |---|---|
-| Crimson Classic | Original red felt, dark wood, gold |
+| Crimson Classic | Deep emerald-teal felt, dark walnut rails, gold (default) |
 | Dubai Marina | Deep teal felt, gold accents |
 | Abu Dhabi Corniche | Navy felt, sand accents |
 | Sharjah Heritage | Maroon felt, cream accents |
@@ -62,16 +62,18 @@ phone"** prompt: tap it and the game rotates for you. If your browser blocks rot
 upright** and play portrait as a fallback; you're never locked out. There is no page
 scrolling during play, and the menu is laid out compactly for landscape too.
 
-The table itself is **bigger** (v8): the logical table was widened to a
-phone-landscape shape (1120×540) with thinner rails, so in landscape it fills about
-**96% of a wide phone's width at full height** (was ~82%), and the balls are bigger
-with it. Player cards, trays, spin, aiming wheel, and the shooting cue are compact
-translucent overlays kept clear of the pockets.
+The landscape screen is divided into **4 sections** (v9), all in 8 Ball Red's own
+red/gold/charcoal design:
 
-- **Landscape (sideways, the default):** the bigger table fills the whole screen
-  horizontally, with the **shooting cue stick** on the **far-right edge** (pull down,
-  release to shoot), the **aiming wheel** just to its left, spin bottom-left, compact
-  player cards with ball trays on top, and pause/mute on the left edge.
+- **Landscape (sideways, the default):** (1) a **top player bar** — menu button,
+  each player's name plate with star badge, 7 ball slots, avatar tile with turn
+  highlight, and a centre games-score tile; (2) the **table in its own framed
+  centre section** (about 70% of the width, deep emerald-teal felt by default);
+  (3) the **shooting cue stick in its own left section** (pull down, release to
+  shoot); (4) a **right column** with the spin (cue-ball) button, 🎱 cue-rack
+  button, a vertical **fine-aim ruler** (drag up/down), and a narrow
+  pocketed-balls channel beside it. Balls use smoother, softer shading so they
+  read less fake. **Both online phones need v9** for the new layout/controls.
 - **Portrait (upright fallback):** the table stands **vertical**, filling the screen height —
   rack at the top, cue ball at the bottom. Both player cards and their **ball trays**
   (solids 1–7 on one card, stripes 9–15 on the other; pocketed balls dimmed, an
@@ -127,7 +129,7 @@ for every cue, so play stays fair.
 **Install 8 Ball Red app** if the button appears, or use the browser menu →
 **Add to Home Screen**. It then opens full-screen from its own icon and works offline
 for local modes (online still needs internet). The installed app **opens in landscape** (the big-table view); upright portrait play remains as a fallback. Updates arrive automatically when a new version is published —
-assets are versioned (`?v=8`) so phones don't mix old and new files.
+assets are versioned (`?v=9`) so phones don't mix old and new files.
 
 A Play Store / App Store listing is a later step: it needs a developer account
 (and store review), then wrapping this same web game. The PWA is the free first step.
@@ -137,23 +139,23 @@ A Play Store / App Store listing is a later step: it needs a developer account
 - **Drag on the table** to aim (touch or mouse). The dashed line shows the cue-ball path,
   the ghost circle shows first contact, and the gold line shows where that ball should go.
 - **Fine aim:** in portrait, drag the **aiming ruler** along the bottom left/right;
-  in landscape, drag your thumb **around the aiming wheel** on the right. Both make
-  only small, precise angle changes. The ◀ ▶ buttons (landscape) and ←/→ arrow keys
-  also fine-aim. Disabled while balls move and on the computer's / friend's turn.
-- **Pull the cue stick on the right down, then release to shoot** (no shoot button):
-  the separate shooting cue stands on the **right edge** in both portrait and
-  landscape, wearing your selected cue design. **Drag it down** — the stick slides
+  in landscape, drag **up/down the vertical ruler** in the right column. Both make
+  only small, precise angle changes; ←/→ arrow keys also fine-aim. Disabled while
+  balls move and on the computer's / friend's turn.
+- **Pull the cue stick down, then release to shoot** (no shoot button):
+  the separate shooting cue stands in the **left section in landscape** (right edge
+  in portrait), wearing your selected cue design. **Drag it down** — the stick slides
   down its track, the table cue pulls back, and power fills with fine control at low
   power — then **release to strike**. Push it back up to near-zero and release to
   **cancel**. Dragging the table cue stick backwards also works as a secondary
-  gesture. The right cue locks (dims) while balls roll/spin, on the computer's turn
+  gesture. The shooting cue locks (dims) while balls roll/spin, on the computer's turn
   (you'll see it pull and release for the computer's shot), on your online friend's
   turn, and during ball-in-hand placement. A first-time hint shows until your first
   pull shot. Keyboard fallback (accessibility only, no on-screen button): focus the
-  right cue, ↓/↑ arrows pull it, Enter/Space releases. You can't shoot while balls
+  shooting cue, ↓/↑ arrows pull it, Enter/Space releases. You can't shoot while balls
   are rolling or still spinning.
   Aiming at a wrong-group ball shows a red ⛔ warning (see above).
-- **Spin ball** bottom-left: drag the red dot to add english —
+- **Spin:** tap the cue-ball **Spin** button in the right column (landscape) to open the spin ball, then drag the red dot to add english —
   top = follow through after contact, bottom = draw back, left/right = side spin that
   kicks off cushions. **Centre** resets it. (Simplified spin, but it changes real shots,
   and the cue ball's red dots show the spin on the ball itself.)
@@ -218,12 +220,12 @@ That needs an account and a little setup. Until it exists, Auto Match stays a di
 - `index.html` — home menu (modes, difficulty, city-table + cue pickers) + full-screen game screen
 - `styles.css` — original red/black/gold styling; landscape-first menu + game, compact translucent HUD overlays, portrait fallback layout
 - `game.js` — physics with real rolling/spinning balls (3D orientation, spin-down settle), pull-and-release shooting, adaptive high-resolution rendering, rules incl. scratch system, city tables,
-  changeable cues, aiming wheel, fullscreen/orientation handling, difficulty AI, sound,
+  changeable cues, fine-aim ruler, fullscreen/orientation handling, difficulty AI, sound,
   effects, online beta, install prompt
 - `manifest.webmanifest` + `icon.svg` + `sw.js` — installable PWA with versioned offline cache
 - `.nojekyll` — tells GitHub Pages to serve the files as-is
 
-Assets are cache-busted with a version query (`styles.css?v=8`, `game.js?v=8`).
+Assets are cache-busted with a version query (`styles.css?v=9`, `game.js?v=9`).
 **When publishing a new version, bump the version** in `index.html` and `sw.js`
 (`CACHE_VERSION`) together, so phones never mix a new page with stale styling.
 

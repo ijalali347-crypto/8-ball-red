@@ -24,11 +24,12 @@ const POCKETS = [
   { x: TABLE.cx,    y: TABLE.bottom + 6, r: 25 },
   { x: TABLE.right, y: TABLE.bottom, r: 28 }
 ];
+// Slightly desaturated, cloth-realistic ball colours (v9 smoother look).
 const BALL_COLORS = {
-  1: '#f6c90e', 2: '#2456c8', 3: '#d92b2b', 4: '#6d28a8',
-  5: '#f07d18', 6: '#12805c', 7: '#8a3324', 8: '#151515',
-  9: '#f6c90e', 10: '#2456c8', 11: '#d92b2b', 12: '#6d28a8',
-  13: '#f07d18', 14: '#12805c', 15: '#8a3324'
+  1: '#e3b93c', 2: '#2e5296', 3: '#b83a34', 4: '#5d3a7d',
+  5: '#d97a36', 6: '#1e6e52', 7: '#7a3b2e', 8: '#1b1b1e',
+  9: '#e3b93c', 10: '#2e5296', 11: '#b83a34', 12: '#5d3a7d',
+  13: '#d97a36', 14: '#1e6e52', 15: '#7a3b2e'
 };
 const groupOf = (id) => (id >= 1 && id <= 7 ? 'solids' : id >= 9 && id <= 15 ? 'stripes' : null);
 const otherGroup = (g) => (g === 'solids' ? 'stripes' : 'solids');
@@ -36,9 +37,11 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 // ---------- City tables (original UAE-themed designs, all unlocked) ----------
 const TABLE_THEMES = [
+  // v9 default: deep emerald-teal felt, dark walnut/black rails, gold
+  // pinstripe — clearly different from the reference light-blue table.
   { id: 'crimson', name: 'Crimson Classic', emblem: '8',
-    felt: ['#a30f2c', '#7d0a22', '#4d0514'], rail: ['#3a1408', '#1c0703', '#46200c', '#170502'],
-    accent: '#f2b705', diamond: '#f2b705', glow: 'rgba(255,120,140,.35)' },
+    felt: ['#12806c', '#0e6b5c', '#07473c'], rail: ['#2a1d12', '#17110c', '#38271a', '#0e0a07'],
+    accent: '#f2b705', diamond: '#f2b705', glow: 'rgba(120,240,205,.32)' },
   { id: 'dubai-marina', name: 'Dubai Marina', emblem: 'DM',
     felt: ['#0f7a80', '#0b5e63', '#063a40'], rail: ['#1d4654', '#0d2833', '#26586a', '#081c24'],
     accent: '#ffd97a', diamond: '#ffd97a', glow: 'rgba(110,230,220,.35)' },
@@ -113,6 +116,21 @@ function aimWheelDelta(prevPointerAngle, currPointerAngle, sensitivity) {
   const sens = isNum(sensitivity, 0.01, 1) ? sensitivity : 0.12;
   if (!Number.isFinite(prevPointerAngle) || !Number.isFinite(currPointerAngle)) return 0;
   return normalizeAngle(currPointerAngle - prevPointerAngle) * sens;
+}
+
+// v9 landscape 4-section layout geometry (mirrors styles.css constants):
+// top player bar, centre table, left shooting-cue section, right column.
+function layoutSections(cssW, cssH) {
+  const topH = 64, leftW = 104, rightW = 132, bottom = 10;
+  const table = { x: leftW, y: topH, w: Math.max(0, cssW - leftW - rightW),
+                  h: Math.max(0, cssH - topH - bottom) };
+  return { top: { x: 0, y: 0, w: cssW, h: topH }, table,
+           left: { x: 0, y: topH, w: leftW, h: cssH - topH },
+           right: { x: cssW - rightW, y: topH, w: rightW, h: cssH - topH } };
+}
+// Vertical fine-aim ruler (landscape right column): drag dy px -> aim delta.
+function fineAimRulerDelta(dyPx) {
+  return (Number.isFinite(dyPx) ? dyPx : 0) * 0.0006;
 }
 
 // ---------- Real rolling balls: 3D orientation + angular velocity ----------
@@ -679,6 +697,7 @@ if (typeof module !== 'undefined' && module.exports) {
     initialOrientation, rollAngularVelocity, angularSpeed, updateBallSpin,
     ballsSettled, SETTLE_ANGULAR, SETTLE_TIMEOUT,
     pullPowerFromFraction, pullFractionFromPower, shootCuePullFraction,
+    layoutSections, fineAimRulerDelta,
     PULL_MIN_POWER, pullReleaseShoots,
     DPR_TIERS, initialDprTier, nextDprTier };
 }
@@ -777,7 +796,7 @@ if (typeof document !== 'undefined') {
     (onlineRole === 'guest' && state.turn === 1);
   const humanTurn = () => myTurnOnline() && !(mode === 'ai' && state.turn === 1);
   function setOnlineStatus(t) { $('onlineStatus').textContent = t; }
-  // The right-side shooting cue is THE shooting control: its stick slides
+  // The shooting cue (left section in landscape) is THE shooting control: its stick slides
   // down as power grows, the track fills green->yellow->red, % alongside.
   let aiPulling = false;
   const shootCueLocked = () =>
@@ -816,15 +835,15 @@ if (typeof document !== 'undefined') {
     dot.style.left = (50 + spin.x * 36) + '%';
     dot.style.top = (50 - spin.y * 36) + '%';
   }
-  // Pull-and-release shooting (no SHOOT button): pull the right-side cue
+  // Pull-and-release shooting (no SHOOT button): pull the side cue
   // stick DOWN (or drag the table cue back), release to strike; push back
   // to near-zero and release to cancel.
   let pullHintSeen = false;
-  try { pullHintSeen = localStorage.getItem('8ballred-right-cue-hint') === 'seen'; } catch (e) {}
+  try { pullHintSeen = localStorage.getItem('8ballred-left-cue-hint-v9') === 'seen'; } catch (e) {}
   function markPullHintSeen() {
     if (pullHintSeen) return;
     pullHintSeen = true;
-    try { localStorage.setItem('8ballred-right-cue-hint', 'seen'); } catch (e) {}
+    try { localStorage.setItem('8ballred-left-cue-hint-v9', 'seen'); } catch (e) {}
     syncPullHint();
   }
   function syncPullHint() {
@@ -935,6 +954,7 @@ if (typeof document !== 'undefined') {
     $('nameLabel0').textContent = state.names[0];
     $('nameLabel1').textContent = state.names[1];
     $('wins0').textContent = '🏆 ' + scores[0];
+    const scoreTile = $('scoreTile'); if (scoreTile) scoreTile.textContent = scores[0] + ' - ' + scores[1];
     $('wins1').textContent = '🏆 ' + scores[1];
     for (const p of [0, 1]) {
       const initials = state.names[p].trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'P' + (p + 1);
@@ -1090,8 +1110,10 @@ if (typeof document !== 'undefined') {
     ctx.beginPath();
     ctx.ellipse(0, 0, BALL_R * 0.56 * squash, BALL_R * 0.56, 0, 0, Math.PI * 2);
     const spot = ctx.createRadialGradient(-2, -3, 1, 0, 0, BALL_R * 0.6);
-    spot.addColorStop(0, '#ffffff'); spot.addColorStop(1, '#d9d4c8');
+    spot.addColorStop(0, '#fdfbf6'); spot.addColorStop(0.72, '#f1ecdf');
+    spot.addColorStop(1, 'rgba(216,208,192,.88)');
     ctx.fillStyle = spot; ctx.fill();
+    ctx.strokeStyle = 'rgba(60,50,35,.14)'; ctx.lineWidth = 0.8; ctx.stroke();
     if (p.z > 0.34) { // number readable only when reasonably facing us
       ctx.fillStyle = '#141414';
       ctx.font = '800 ' + (b.id > 9 ? 11.5 : 13.5) + 'px system-ui';
@@ -1124,10 +1146,22 @@ if (typeof document !== 'undefined') {
     const L = lightDir();
     const grad = ctx.createRadialGradient(
       b.x + L.x * BALL_R * 0.7, b.y + L.y * BALL_R * 0.7, 2, b.x, b.y, BALL_R * 1.25);
-    grad.addColorStop(0, shade(BALL_COLORS[b.id], 1.45));
-    grad.addColorStop(0.45, BALL_COLORS[b.id]);
-    grad.addColorStop(1, shade(BALL_COLORS[b.id], 0.5));
+    grad.addColorStop(0, shade(BALL_COLORS[b.id], 1.28));
+    grad.addColorStop(0.42, BALL_COLORS[b.id]);
+    grad.addColorStop(0.82, shade(BALL_COLORS[b.id], 0.78));
+    grad.addColorStop(1, shade(BALL_COLORS[b.id], 0.58));
     ctx.fillStyle = grad; ctx.fill();
+    // soft anti-aliased band edges (two faint passes, no hard line)
+    for (const [wdt, alpha] of [[3.2, 0.16], [1.6, 0.22]]) {
+      ctx.strokeStyle = shade(BALL_COLORS[b.id], 0.72);
+      ctx.globalAlpha = alpha; ctx.lineWidth = wdt; ctx.lineJoin = 'round';
+      for (const pts of [top, bottom]) {
+        ctx.beginPath();
+        pts.forEach((pt, i) => i ? ctx.lineTo(pt.x, pt.y) : ctx.moveTo(pt.x, pt.y));
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
     ctx.restore();
   }
   const CUE_DOTS = [
@@ -1143,10 +1177,11 @@ if (typeof document !== 'undefined') {
     const g = ctx.createRadialGradient(
       b.x + L.x * BALL_R * 0.72, b.y + L.y * BALL_R * 0.72, 1.5,
       b.x, b.y, BALL_R * 1.28);
-    g.addColorStop(0, shade(base, 1.5));
-    g.addColorStop(0.38, base);
-    g.addColorStop(0.82, shade(base, 0.68));
-    g.addColorStop(1, shade(base, 0.42));
+    g.addColorStop(0, shade(base, 1.3));
+    g.addColorStop(0.34, shade(base, 1.1));
+    g.addColorStop(0.62, base);
+    g.addColorStop(0.86, shade(base, 0.8));
+    g.addColorStop(1, shade(base, 0.6));
     ctx.beginPath(); ctx.arc(b.x, b.y, BALL_R, 0, Math.PI * 2);
     ctx.fillStyle = g; ctx.fill();
     // surface features rolling with the ball
@@ -1162,7 +1197,7 @@ if (typeof document !== 'undefined') {
         ctx.globalAlpha = clamp(0.2 + p.z, 0, 1);
         ctx.beginPath();
         ctx.ellipse(p.x, p.y, 2.5 * Math.max(p.z, 0.15), 2.5, p.upAngle, 0, Math.PI * 2);
-        ctx.fillStyle = '#d90429'; ctx.fill();
+        ctx.fillStyle = 'rgba(185,40,52,.92)'; ctx.fill();
         ctx.restore();
       }
     }
@@ -1170,24 +1205,25 @@ if (typeof document !== 'undefined') {
     ctx.save();
     ctx.beginPath(); ctx.arc(b.x, b.y, BALL_R, 0, Math.PI * 2); ctx.clip();
     const limb = ctx.createRadialGradient(b.x, b.y, BALL_R * 0.62, b.x, b.y, BALL_R);
-    limb.addColorStop(0, 'rgba(0,0,0,0)'); limb.addColorStop(1, 'rgba(0,0,0,.34)');
+    limb.addColorStop(0, 'rgba(0,0,0,0)'); limb.addColorStop(0.78, 'rgba(0,0,0,.08)');
+    limb.addColorStop(1, 'rgba(0,0,0,.26)');
     ctx.fillStyle = limb; ctx.fillRect(b.x - BALL_R, b.y - BALL_R, BALL_R * 2, BALL_R * 2);
     const bounce = ctx.createRadialGradient(
       b.x - L.x * BALL_R * 0.95, b.y - L.y * BALL_R * 0.95, 1,
       b.x - L.x * BALL_R * 0.95, b.y - L.y * BALL_R * 0.95, BALL_R * 0.9);
-    bounce.addColorStop(0, 'rgba(255,255,255,.20)'); bounce.addColorStop(1, 'rgba(255,255,255,0)');
+    bounce.addColorStop(0, 'rgba(255,255,255,.13)'); bounce.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = bounce; ctx.fillRect(b.x - BALL_R, b.y - BALL_R, BALL_R * 2, BALL_R * 2);
     ctx.restore();
     ctx.beginPath(); ctx.arc(b.x, b.y, BALL_R, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(0,0,0,.38)'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.strokeStyle = 'rgba(0,0,0,.24)'; ctx.lineWidth = 0.9; ctx.stroke();
     // glossy specular highlight (does not rotate with the ball)
     const hx = b.x + L.x * BALL_R * 0.52, hy = b.y + L.y * BALL_R * 0.52;
-    const hl = ctx.createRadialGradient(hx, hy, 0.4, hx, hy, 7.5);
-    hl.addColorStop(0, 'rgba(255,255,255,.96)');
-    hl.addColorStop(0.35, 'rgba(255,255,255,.42)');
+    const hl = ctx.createRadialGradient(hx, hy, 0.3, hx, hy, 5.2);
+    hl.addColorStop(0, 'rgba(255,255,255,.82)');
+    hl.addColorStop(0.4, 'rgba(255,255,255,.3)');
     hl.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.beginPath();
-    ctx.ellipse(hx, hy, 6.2, 4.0, Math.atan2(L.y, L.x) + Math.PI / 2, 0, Math.PI * 2);
+    ctx.ellipse(hx, hy, 4.4, 2.9, Math.atan2(L.y, L.x) + Math.PI / 2, 0, Math.PI * 2);
     ctx.fillStyle = hl; ctx.fill();
   }
 
@@ -1225,7 +1261,7 @@ if (typeof document !== 'undefined') {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     const bg = ctx.createRadialGradient(canvas.width / 2, canvas.height / 2, 40,
       canvas.width / 2, canvas.height / 2, Math.max(canvas.width, canvas.height) * 0.72);
-    bg.addColorStop(0, theme0.felt[1]); bg.addColorStop(0.55, '#16040a'); bg.addColorStop(1, '#050103');
+    bg.addColorStop(0, '#1b2436'); bg.addColorStop(0.55, '#101623'); bg.addColorStop(1, '#070a12');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     if (view.portrait)
@@ -1345,7 +1381,7 @@ if (typeof document !== 'undefined') {
       const ex = guide.cue.x + guide.dx * guide.t, ey = guide.cue.y + guide.dy * guide.t;
       ctx.save();
       ctx.strokeStyle = wrongAim ? 'rgba(255,45,70,.95)' : 'rgba(255,255,255,.85)';
-      ctx.lineWidth = 2.5; ctx.setLineDash(wrongAim ? [5, 6] : [9, 8]);
+      ctx.lineWidth = 2.2; ctx.setLineDash(wrongAim ? [5, 6] : []);
       ctx.beginPath();
       ctx.moveTo(guide.cue.x + guide.dx * (BALL_R + 3), guide.cue.y + guide.dy * (BALL_R + 3));
       ctx.lineTo(ex, ey); ctx.stroke();
@@ -1421,13 +1457,14 @@ if (typeof document !== 'undefined') {
       }
       const sx = b.x - L.x * 5, sy = b.y - L.y * 5 + 2;
       const sh = ctx.createRadialGradient(sx, sy, 2, sx, sy, BALL_R * 1.18);
-      sh.addColorStop(0, 'rgba(0,0,0,.42)'); sh.addColorStop(0.72, 'rgba(0,0,0,.22)');
+      sh.addColorStop(0, 'rgba(0,0,0,.36)'); sh.addColorStop(0.62, 'rgba(0,0,0,.18)');
+      sh.addColorStop(0.86, 'rgba(0,0,0,.07)');
       sh.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.beginPath(); ctx.ellipse(sx, sy, BALL_R * 1.14, BALL_R * 0.94, 0, 0, Math.PI * 2);
       ctx.fillStyle = sh; ctx.fill();
       // tight ambient occlusion right under the ball
       ctx.beginPath(); ctx.ellipse(b.x, b.y + 2, BALL_R * 0.82, BALL_R * 0.66, 0, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(0,0,0,.20)'; ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,.15)'; ctx.fill();
     }
     for (const b of state.balls) if (b.active) drawBall(b);
     if (showAim) { // red no-entry marker over a wrong-group target
@@ -1647,12 +1684,12 @@ if (typeof document !== 'undefined') {
   holdFine($('aimLeft'), -0.18);
   holdFine($('aimRight'), 0.18);
 
-  // aiming wheel (right side): drag around the dial for fine aim.
+  // fine-aim ruler: drag up/down (landscape) or left/right (portrait) for fine aim.
   // Pointer rotation maps to a small aim change via aimWheelDelta (0.12x),
   // so a big thumb sweep makes a precise adjustment. Vertical drags near
   // the rim work too because they change the pointer angle around centre.
   const aimWheel = $('aimWheel');
-  let wheelDragging = false, wheelLastAngle = null, wheelLastX = null;
+  let wheelDragging = false, wheelLastAngle = null, wheelLastX = null, wheelLastY = null;
   const wheelPointerAngle = (ev) => {
     const r = aimWheel.getBoundingClientRect();
     return Math.atan2(ev.clientY - (r.top + r.height / 2),
@@ -1664,7 +1701,7 @@ if (typeof document !== 'undefined') {
     ev.preventDefault();
     wheelDragging = true;
     wheelLastAngle = wheelPointerAngle(ev);
-    wheelLastX = ev.clientX;
+    wheelLastX = ev.clientX; wheelLastY = ev.clientY;
     try { aimWheel.setPointerCapture(ev.pointerId); } catch (e) {}
     aimWheel.classList.add('active');
   });
@@ -1675,16 +1712,16 @@ if (typeof document !== 'undefined') {
       const dxPx = ev.clientX - (wheelLastX === null ? ev.clientX : wheelLastX);
       wheelLastX = ev.clientX;
       aimAngle = normalizeAngle(aimAngle + dxPx * 0.00045);
-    } else {
-      const nowAngle = wheelPointerAngle(ev);
-      aimAngle = normalizeAngle(aimAngle + aimWheelDelta(wheelLastAngle, nowAngle));
-      wheelLastAngle = nowAngle;
+    } else { // landscape vertical fine-aim ruler: drag up/down
+      const dyPx = ev.clientY - (wheelLastY === null ? ev.clientY : wheelLastY);
+      wheelLastY = ev.clientY;
+      aimAngle = normalizeAngle(aimAngle + fineAimRulerDelta(dyPx));
     }
     syncWrongWarning();
     aimWheel.style.setProperty('--wheel-rot', (aimAngle * 180 / Math.PI) + 'deg');
     sendAimThrottled();
   });
-  const wheelStop = () => { wheelDragging = false; wheelLastAngle = null; wheelLastX = null; aimWheel.classList.remove('active'); };
+  const wheelStop = () => { wheelDragging = false; wheelLastAngle = null; wheelLastX = null; wheelLastY = null; aimWheel.classList.remove('active'); };
   aimWheel.addEventListener('pointerup', wheelStop);
   aimWheel.addEventListener('pointercancel', wheelStop);
   aimWheel.addEventListener('keydown', (ev) => {
@@ -1692,7 +1729,7 @@ if (typeof document !== 'undefined') {
     if (ev.key === 'ArrowRight' || ev.key === 'ArrowUp') { ev.preventDefault(); fineAim(0.1); }
   });
 
-  // Right-side shooting cue: pull it DOWN to set power (stick slides down,
+  // Shooting cue: pull it DOWN to set power (stick slides down,
   // table cue pulls back in sync), RELEASE to strike. Push back up to
   // near-zero and release to cancel. This is the primary shooting control
   // in both portrait and landscape; there is no shoot button.
@@ -1761,6 +1798,11 @@ if (typeof document !== 'undefined') {
   spinBall.addEventListener('pointermove', (ev) => { if (spinDragging) setSpinFromEvent(ev); });
   spinBall.addEventListener('pointerup', () => { spinDragging = false; });
   spinBall.addEventListener('pointercancel', () => { spinDragging = false; });
+  const spinToggleBtn = $('spinToggleBtn');
+  if (spinToggleBtn) spinToggleBtn.addEventListener('click', () => {
+    const open = document.body.classList.toggle('spin-open');
+    spinToggleBtn.setAttribute('aria-expanded', String(open));
+  });
   $('spinReset').addEventListener('click', () => { spin = { x: 0, y: 0 }; syncSpinUI(); sendAimThrottled(); });
   $('placeBtn').addEventListener('click', () => {
     if (state.phase !== 'ballInHand' || !humanTurn()) return;
@@ -1994,7 +2036,7 @@ if (typeof document !== 'undefined') {
       if (state.phase === 'aim') {
         const shot = aiChooseShot();
         aimAngle = shot.angle;
-        // Animate the right-side cue pulling down, then release to strike,
+        // Animate the shooting cue pulling down, then release to strike,
         // mirroring the human gesture.
         aiPulling = true; power = 0; syncPowerUI(); updateUI();
         const pullStart = Date.now(), pullMs = 700;
@@ -2209,7 +2251,7 @@ if (typeof document !== 'undefined') {
   // service worker (versioned cache; guarded so file:// and old browsers never crash)
   if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js?v=8').catch(() => { /* offline cache is optional */ });
+      navigator.serviceWorker.register('sw.js?v=9').catch(() => { /* offline cache is optional */ });
     });
   }
 
